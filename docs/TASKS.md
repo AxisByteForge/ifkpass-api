@@ -65,11 +65,13 @@ cada container quente segura conexões e o Postgres satura. Avaliar RDS Proxy, P
 - `docker-compose.yml` depende de `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_NAME` e
   `DATABASE_PORT`, que a aplicação não usa (ela lê `DATABASE_URL`). Ambos os conjuntos estão
   documentados em `.env.example`.
-- `typescript-eslint` segue no `package.json` sem uso desde a adoção do Biome.
-- `pino` está instalado mas o logger usa `console.log`.
-- Dependências instaladas e nunca importadas: `bcrypt`, `argon2` (não há senha no sistema),
-  `jose` (o projeto usa `jsonwebtoken`) e `pino`. Como o `tsup` embute tudo (`noExternal`),
-  isso é peso morto no bundle da Lambda.
+- ~~Dependências sem uso~~ — removidas em 2026-12: `typescript-eslint`, `pino`, `bcrypt`,
+  `argon2`, `jose`, `aws-lambda` (só os tipos eram usados, via `@types/aws-lambda`),
+  `@aws-sdk/client-cognito-identity-provider`, `@aws-sdk/client-ses` e `@smithy/smithy-client`.
+  `drizzle-kit`, `dotenv` e `unplugin-swc` passaram para `devDependencies` (só ferramentas).
+- Alertas restantes do `npm audit`: `zod` 3 (corrige só no Zod 4, exige migrar os schemas) e
+  ferramentas de desenvolvimento cuja correção é versão principal nova (`vitest` 5,
+  `drizzle-kit`). Nenhum deles entra no bundle da Lambda além do `zod`.
 
 ---
 
