@@ -55,14 +55,12 @@ export class IfkpassApiStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.DESTROY
     });
 
+    // A AWS limita o total destas variáveis a 4 KB (as chaves JWT ocupam
+    // ~3 KB). Só repasse o que o código lê; não volte a pôr STAGE, SERVICE,
+    // VERSION, PORT, ACCOUNT_ID ou MERCADO_PAGO_PUBLIC_KEY (nunca usadas).
     const environment: Record<string, string> = {
-      STAGE: SERVICE_NAME,
-      SERVICE: SERVICE_NAME,
-      VERSION: '1.0.0',
       NODE_ENV: process.env.NODE_ENV || 'dev',
-      PORT: process.env.PORT || '3333',
       REGION: process.env.REGION || REGION,
-      ACCOUNT_ID: process.env.ACCOUNT_ID || '',
       // Database
       DATABASE_URL: process.env.DATABASE_URL || '',
       // JWT (legacy + RSA keys)
@@ -79,7 +77,6 @@ export class IfkpassApiStack extends cdk.Stack {
       PROFILE_BUCKET_NAME: process.env.PROFILE_BUCKET_NAME || '',
       // Mercado Pago
       MERCADO_PAGO_ACCESS_TOKEN: process.env.MERCADO_PAGO_ACCESS_TOKEN || '',
-      MERCADO_PAGO_PUBLIC_KEY: process.env.MERCADO_PAGO_PUBLIC_KEY || '',
       MERCADO_PAGO_WEBHOOK_URL: process.env.MERCADO_PAGO_WEBHOOK_URL || '',
       MERCADO_PAGO_WEBHOOK_SECRET:
         process.env.MERCADO_PAGO_WEBHOOK_SECRET || '',
