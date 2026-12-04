@@ -11,15 +11,6 @@ Legenda de prioridade: 🔴 crítico · 🟡 importante · 🟢 quando der
 
 Levantadas na leitura do código em 2026-12-03. Itens resolvidos foram movidos para "Concluído".
 
-### 🔴 Webhook do Mercado Pago sem validação de assinatura
-
-`src/handlers/webhook/index.ts` aceita qualquer requisição. `MERCADO_PAGO_WEBHOOK_SECRET` já existe
-no ambiente e no CDK, mas nunca é lido. O endpoint consulta a API do Mercado Pago antes de
-confirmar o pagamento — o que limita o estrago — mas segue aberto a abuso e disparo em massa.
-
-Correção sugerida: validar o header `x-signature` conforme o manifesto do Mercado Pago
-(`id` + `request-id` + `ts`, HMAC-SHA256 com o secret).
-
 ### 🔴 Falha no envio do código por e-mail é ignorada (temporário)
 
 O Resend sem domínio verificado só entrega para o e-mail do dono da conta. Para testar com
@@ -108,8 +99,8 @@ cada container quente segura conexões e o Postgres satura. Avaliar RDS Proxy, P
 - [x] Data de validade da carteirinha — 12 meses a partir do pagamento (ver PRD e ADR-011).
 - [ ] Aviso de vencimento: a validade já é de 12 meses por pagamento, mas ninguém é avisado
       antes de vencer.
-- [ ] Assinatura do presidente na frente da carteirinha: hoje só o nome impresso. Se houver um
-      scan oficial autorizado, entra como imagem em `ifkpass-web/src/assets`.
+- [x] Assinatura do presidente na frente da carteirinha: scan (`../assinatura.jpeg`) tratado por
+      `npm run assets` em `ifkpass-web/src/assets/assinatura-shihan.webp`.
 - [ ] Histórico de pagamentos — `paymentDetails` guarda só o estado atual, sobrescrito a cada evento.
 - [ ] Registro de quem aprovou/rejeitou e quando.
 
@@ -124,6 +115,11 @@ cada container quente segura conexões e o Postgres satura. Avaliar RDS Proxy, P
 
 ## Concluído
 
+- **2026-12-04** — 🔴 Webhook do Mercado Pago valida `x-signature` (manifesto
+  `id:<data.id>;request-id:<x-request-id>;ts:<ts>;`, HMAC-SHA256, comparação em tempo
+  constante). Sem assinatura ou com assinatura inválida → `401`; sem secret → `500`.
+  Não há janela de tempo sobre o `ts` (anti-replay): o handler é idempotente e consulta o
+  pagamento no Mercado Pago antes de gravar.
 - **2026-12-03** — 🔴 Código de login vinculado ao dono: `findValidToken(code, owner)` filtra
   por `userId`/`adminId`; `markTokenAsUsed` marca pelo `id` do registro. Specs cobrem código de
   outro usuário e código de usuário usado com e-mail de admin (ambos `401`).

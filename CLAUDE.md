@@ -97,8 +97,9 @@ Guia completo com exemplo de handler novo: `docs/CONVENTIONS.md`.
 - A Lambda tem timeout de 900s no CDK, mas o API Gateway corta em 29s. O valor do CDK engana.
 - `findValidToken(code, owner)` exige o dono do código (`{ userId }` ou `{ adminId }`).
   Nunca volte a buscar o código só pelo valor — isso permitia entrar na conta de outra pessoa.
-- O webhook do Mercado Pago **não valida assinatura** hoje, apesar de
-  `MERCADO_PAGO_WEBHOOK_SECRET` existir no ambiente.
+- O webhook do Mercado Pago valida o header `x-signature` (HMAC-SHA256 com
+  `MERCADO_PAGO_WEBHOOK_SECRET`, em `src/shared/utils/verifyMercadoPagoSignature.ts`).
+  Sem o secret configurado ele recusa tudo (`500`) — falha fechada, de propósito.
 - O HTTP API entrega headers em **minúsculas**: leia `headers.Authorization ?? headers.authorization`.
 - `cardId` é gerado uma única vez e está impresso no QR Code da carteirinha — não o regenere.
 - Validade da carteirinha só via `getCardValidity` (`src/shared/utils/getCardValidity.ts`).

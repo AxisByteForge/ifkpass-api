@@ -95,6 +95,7 @@ negócio; service não conhece `APIGatewayProxyEvent`.
 | GET | `/api/v1/admins/users/pending` | admin |
 | POST | `/api/v1/admins/approve` | admin |
 | POST | `/api/v1/mercado-pago/webhook` | Mercado Pago |
+| GET | `/api/v1/mercado-pago/return` | pública (retorno do checkout) |
 | GET | `/api/v1/cards/validate` | pública (QR Code) |
 
 Contrato detalhado — request, response e status — em [`docs/API.md`](docs/API.md).

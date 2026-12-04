@@ -30,6 +30,7 @@ em `429`, que inclui `lastTokenTime` e `retryAfter`.
 | GET | `/api/v1/admins/users/pending` | admin |
 | POST | `/api/v1/admins/approve` | admin |
 | POST | `/api/v1/mercado-pago/webhook` | pública (chamada pelo Mercado Pago) |
+| GET | `/api/v1/mercado-pago/return` | pública (retorno do checkout → site) |
 | GET | `/api/v1/cards/validate` | pública (QR Code da carteirinha) |
 
 ---
@@ -244,8 +245,22 @@ usuário por `metadata.userId`, `metadata.user_id` ou `external_reference`, e co
 
 - `200` → `{ "message": "Payment synchronized successfully.", "result": {...} }`
 - `400` sem identificador de pagamento ou sem usuário associado · `500` falha ao consultar
+- `401` header `x-signature` ausente ou inválido · `500` `MERCADO_PAGO_WEBHOOK_SECRET` não configurado
 
-> A assinatura do webhook **não é validada hoje**. Ver `docs/TASKS.md`.
+A assinatura é verificada antes de qualquer processamento: HMAC-SHA256, com o secret do painel
+do Mercado Pago, sobre o manifesto `id:<data.id>;request-id:<x-request-id>;ts:<ts>;` (partes
+ausentes são omitidas; `data.id` vem da query string, com fallback para `body.data.id`).
+
+### GET `/api/v1/mercado-pago/return`
+
+`back_url` do checkout. O Mercado Pago só faz o retorno automático (`auto_return`) para URL
+`https` e descarta `localhost`, então o checkout volta para esta rota, que responde `302` para
+`${WEB_APP_URL}/pagamento/retorno`. Repassa só `status`, `collection_status`, `payment_id`,
+`collection_id`, `preference_id`, `merchant_order_id` e `payment_type`; o destino é sempre
+`WEB_APP_URL` (sem open redirect). A URL desta rota é montada pelo `pay-card` a partir do
+domínio e do stage da própria requisição.
+
+- `302` → site · `500` `WEB_APP_URL` não configurado
 
 ## Mapeamento de status do Mercado Pago
 
