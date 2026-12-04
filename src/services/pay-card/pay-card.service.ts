@@ -121,8 +121,8 @@ export const payCard = async (
   const discountApplied = isDiscountAvailable(now);
 
   const preference = await createCheckoutPreference({
-    title: 'IFK Pass - Anuidade',
-    description: 'Pagamento da anuidade do cartão IFK Pass',
+    title: 'Kentouryukai Pass - Anuidade',
+    description: 'Pagamento da anuidade da carteirinha Kentouryukai Pass',
     quantity: 1,
     currency: CURRENCY,
     unitPrice: amount,

@@ -18,7 +18,7 @@ const VERIFICATION_CODE_TEMPLATE = `
             <tr>
               <td style="text-align: center;">
                 <h2 style="color: #111827; margin-bottom: 8px;">
-                  🥋 IFK Pass
+                  🥋 Kentouryukai Pass
                 </h2>
                 <p style="color: #6b7280; font-size: 14px;">
                   Código de acesso
@@ -31,7 +31,7 @@ const VERIFICATION_CODE_TEMPLATE = `
                 <p>Olá!</p>
 
                 <p>
-                  Use o código abaixo para acessar o <strong>IFK Pass</strong>:
+                  Use o código abaixo para acessar o <strong>Kentouryukai Pass</strong>:
                 </p>
 
                 <div style="text-align: center; margin: 32px 0;">
@@ -62,7 +62,7 @@ const VERIFICATION_CODE_TEMPLATE = `
             <tr>
               <td style="border-top: 1px solid #e5e7eb; padding-top: 16px; font-size: 12px; color: #9ca3af;">
                 <p>
-                  IFK Pass • Sistema de credenciamento de karatecas
+                  Kentouryukai Pass • Sistema de credenciamento de karatecas
                 </p>
                 <p>
                   Este é um e-mail automático, não responda.
@@ -104,5 +104,5 @@ export const sendVerificationCode = async (
   code: string
 ): Promise<string> => {
   const htmlContent = VERIFICATION_CODE_TEMPLATE.replace('{{CODE}}', code);
-  return sendEmail(to, 'Seu código de acesso - IFK Pass', htmlContent);
+  return sendEmail(to, 'Seu código de acesso - Kentouryukai Pass', htmlContent);
 };
