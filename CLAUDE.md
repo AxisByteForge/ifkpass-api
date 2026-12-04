@@ -1,0 +1,132 @@
+# CLAUDE.md
+
+Instruções para agentes de IA trabalhando neste repositório.
+Documentação de apoio em `docs/`. **Este arquivo é a fonte de verdade sobre como o código funciona hoje.**
+
+## O que é
+
+`ifkpass-api` — API serverless do **IFK Pass**, carteirinha digital de praticantes de karatê do IFK.
+Cobre cadastro, login por código de e-mail, perfil do praticante, aprovação por administradores
+e pagamento da anuidade via Mercado Pago.
+
+Produto e regras de negócio: `docs/PRD.md`.
+
+## Stack real
+
+| Item | Tecnologia |
+| --- | --- |
+| Runtime | Node.js ≥ 24, TypeScript ESM, bundle CJS via `tsup` |
+| Compute | **Uma única** AWS Lambda (`ifkpass-api`) atrás de API Gateway proxy |
+| Banco | **PostgreSQL** + Drizzle ORM (`postgres-js`) |
+| Auth | **JWT próprio RS256** (`jsonwebtoken`) — código de 6 dígitos por e-mail, sem senha |
+| E-mail | Resend |
+| Storage | S3 (URL pré-assinada para foto de perfil) |
+| Pagamento | Mercado Pago Checkout Pro (REST via `fetch`) |
+| IaC | AWS CDK em `iac/` |
+| Testes | Vitest |
+| Lint/Format | **Biome** |
+
+> ⚠️ **Não existe Cognito, DynamoDB, ESLint, Prettier ou Terraform neste projeto.**
+> Se alguma documentação antiga mencionar isso, está errada — o código é a referência.
+
+## Comandos
+
+```bash
+npm test                  # suíte completa (Vitest)
+npm run test:watch        # modo watch
+npm run test:coverage     # cobertura
+npm run lint              # Biome format --write
+
+npm run build:dev         # build com sourcemap
+npm run build:prod        # build minificado + tsc --noEmit (type-check real)
+
+npm run db:generate       # gera migration a partir dos schemas Drizzle
+npm run db:migrate        # aplica migrations
+npm run db:studio         # Drizzle Studio
+
+npm run lambda:local .vscode/payloads/<arquivo>.json   # invoca a Lambda localmente
+npm run lambda:create-user                             # atalhos prontos por fluxo
+
+npm run cdk:diff          # diff da infra
+npm run cdk:deploy        # build:prod + deploy
+```
+
+**Antes de concluir qualquer alteração:** `npm run lint && npm test && npm run build:prod`
+(`build:prod` roda `tsc --noEmit`; é o único passo que faz type-check completo).
+
+## Arquitetura em 30 segundos
+
+```
+API Gateway (proxy) → src/index.ts (tabela de rotas)
+  → src/handlers/<rota>/     HTTP: valida com Zod, verifica JWT, traduz Either → resposta HTTP
+    → src/services/<caso>/   regra de negócio pura, retorna Either<Failure, T>
+      → src/infra/           Postgres/Drizzle, S3, Resend, Mercado Pago, JWT
+         src/shared/         Either, Failure, utils, config
+```
+
+Regras de dependência:
+
+- `handlers` → `services` → `infra`. **Nunca o inverso.**
+- Handler não contém regra de negócio. Service não conhece `APIGatewayProxyEvent`.
+- Toda integração externa fica em `src/infra/`.
+
+Detalhes e diagrama: `docs/ARCHITECTURE.md`.
+
+## Convenções inegociáveis
+
+1. **Either em vez de throw.** Services retornam `Either<Failure, T>` (`left({ reason, statusCode })` /
+   `right(valor)`). Nunca lance exceção para erro de negócio — handlers só tratam `ZodError`.
+2. **Zod em todo input.** Schema declarado no handler, `schema.parse(JSON.parse(event.body || '{}'))`,
+   `ZodError` traduzido por `mapZodErrorToFailure`.
+3. **Rota nova = entrada em `src/index.ts`.** Esquecer isso dá 404 silencioso.
+4. **Imports com alias `@/`** (`@/services/...`), nunca `../../..`.
+5. **Teste junto do código:** `<nome>.service.spec.ts` ao lado do `.service.ts`.
+   Mocke `@/shared/lib/db` — `src/infra/**` e `src/handlers/**` estão fora da cobertura.
+6. **Formatação é do Biome**, não sua: aspas simples, sem trailing comma, 2 espaços, largura 80.
+7. **Nunca logue dado sensível.** Use `logger` de `@/shared/utils/logger` (já redige campos de senha).
+8. **Segredo só via env.** Nada hardcoded; `.env` é git-ignored e nunca deve ser commitado.
+
+Guia completo com exemplo de handler novo: `docs/CONVENTIONS.md`.
+
+## Armadilhas conhecidas deste repo
+
+- `src/services/signin/signin-service.ts` — único service com hífen no nome
+  (`signin-service.ts`, não `signin.service.ts`). O spec segue o mesmo padrão.
+- `index.ts` faz `Promise.race` com um timeout de `getRemainingTimeInMillis() - 2000`.
+  Resposta 408 vem daí, não do API Gateway.
+- A Lambda tem timeout de 900s no CDK, mas o API Gateway corta em 29s. O valor do CDK engana.
+- `findValidToken(code, owner)` exige o dono do código (`{ userId }` ou `{ adminId }`).
+  Nunca volte a buscar o código só pelo valor — isso permitia entrar na conta de outra pessoa.
+- O webhook do Mercado Pago **não valida assinatura** hoje, apesar de
+  `MERCADO_PAGO_WEBHOOK_SECRET` existir no ambiente.
+- O HTTP API entrega headers em **minúsculas**: leia `headers.Authorization ?? headers.authorization`.
+- `cardId` é gerado uma única vez e está impresso no QR Code da carteirinha — não o regenere.
+- Validade da carteirinha só via `getCardValidity` (`src/shared/utils/getCardValidity.ts`).
+- `GET /api/v1/cards/validate` é **pública**: nunca adicione CPF, e-mail, telefone ou
+  nascimento à resposta (há spec garantindo isso).
+- O site que consome esta API fica em `../ifkpass-web` (React + Vite).
+
+## Variáveis de ambiente
+
+`DATABASE_URL`, `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY` (ambas base64 de chaves RSA), `JWT_EXPIRATION`,
+`JWT_REFRESH_TOKEN_EXPIRATION`, `TOKEN_PREFIX`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`,
+`PROFILE_BUCKET_NAME`, `REGION`, `ACCOUNT_ID`, `MERCADO_PAGO_ACCESS_TOKEN`,
+`MERCADO_PAGO_PUBLIC_KEY`, `MERCADO_PAGO_WEBHOOK_URL`, `MERCADO_PAGO_WEBHOOK_SECRET`,
+`WEB_APP_URL` (retorno do checkout). `WEB_ORIGIN` é lida só pelo CDK (origens do CORS).
+
+A lista é repassada à Lambda em `iac/stacks/ifkpass-api-stack.ts`. **Variável nova precisa ser
+adicionada lá também**, senão existe local e some em produção.
+
+## Git
+
+- Branch de trabalho: `develop`. PRs de `develop` → `main`.
+- Commits em **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `docs:`, `test:`, `chore:`).
+- Não commite em `main` diretamente.
+
+## Ao trabalhar aqui
+
+- Leia o código antes de documentar ou afirmar comportamento. Este repo já teve documentação
+  descrevendo uma arquitetura que não existia mais.
+- Mudança de schema Drizzle exige `npm run db:generate` e commit da migration em `drizzle/migrations`.
+- Não introduza dependência nova sem necessidade clara — o bundle inteiro vai para a Lambda.
+- Ao mudar regra de negócio (valores, prazo de desconto, faixas), atualize `docs/PRD.md` no mesmo PR.

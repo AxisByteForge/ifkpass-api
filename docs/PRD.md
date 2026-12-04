@@ -1,0 +1,139 @@
+# IFK Pass — Produto e regras de negócio
+
+> Documento vivo. Mudança em valor, prazo ou regra de faixa deve ser refletida aqui **no mesmo PR**
+> que altera o código.
+
+## Problema
+
+A filiação de praticantes de karatê do IFK era controlada manualmente: ficha em papel, conferência
+pelo sensei responsável e cobrança da anuidade por fora. Isso gerava cadastro inconsistente,
+dificuldade de saber quem está em dia e nenhum registro digital verificável em evento ou exame de faixa.
+
+## Solução
+
+Carteirinha digital com cadastro online, aprovação por administrador e pagamento da anuidade
+integrado, entregue via **site mobile-first** para funcionar em qualquer dispositivo (iOS, Android
+e desktop) sem depender de publicação em lojas de aplicativos. O praticante se cadastra pelo site,
+preenche o perfil, é aprovado por um administrador e paga a anuidade — recebendo um `cardId` que
+identifica sua carteirinha do ano.
+
+## Personas
+
+| Persona | Quem é | O que precisa |
+| --- | --- | --- |
+| **Praticante** | Aluno de karatê filiado ao IFK | Se cadastrar, enviar foto, pagar a anuidade e ter a carteirinha válida |
+| **Administrador** | Responsável pela federação | Conferir cadastros pendentes e aprovar ou rejeitar |
+
+## Jornada do praticante
+
+1. **Cadastro** — informa nome, sobrenome e e-mail. Entra com status `pending`.
+2. **Login** — pede um código de 6 dígitos por e-mail e autentica com ele. Não existe senha.
+3. **Perfil** — completa data de nascimento, CPF, telefone, cidade, dojo, faixa e sensei.
+   Neste momento o sistema gera o `cardId`.
+4. **Foto** — recebe uma URL pré-assinada e envia a foto direto para o S3.
+5. **Espera aprovação** — um administrador revisa e aprova ou rejeita.
+6. **Pagamento** — já aprovado, gera o checkout do Mercado Pago e paga a anuidade.
+7. **Carteirinha ativa** — com pagamento aprovado, `paymentDetails.alreadyPaid` vira `true` e a
+   carteirinha vale por 12 meses. No site o praticante vê **só a frente**; o botão de download
+   gera um PDF com **frente e verso** (o verso traz o código e o QR Code de validação).
+8. **Validação** — qualquer pessoa (organizador de evento, banca de exame) lê o QR Code do verso
+   e abre `/validar/<cardId>`, que mostra a frente da carteirinha e se ela é válida.
+
+## Regras de negócio
+
+### Status do usuário
+
+| Status | Significado | Consequência |
+| --- | --- | --- |
+| `pending` | Cadastro aguardando revisão | Não pode pagar a anuidade (403); não consegue renovar token |
+| `approved` | Aprovado pelo administrador | Pode pagar e usar a carteirinha |
+| `rejected` | Recusado | Bloqueado para pagamento e renovação de token |
+
+Todo usuário nasce `pending`. Só um administrador muda esse estado.
+
+### Autenticação
+
+- Login sem senha: código numérico de 6 dígitos enviado por e-mail.
+- O código expira em **10 minutos**.
+- Ao pedir um novo código, os anteriores do mesmo usuário são invalidados.
+- **Rate limit:** a partir de 2 códigos gerados no último minuto, a API responde `429` com
+  `lastTokenTime` e `retryAfter` (último envio + 1 minuto).
+- Administradores ficam em tabela separada (`admins`) e recebem `isAdmin: true` no token.
+
+### Faixas (karatê)
+
+Faixas aceitas, normalizadas sem o prefixo "Faixa" e com inicial maiúscula:
+
+`Branca`, `Amarela`, `Laranja`, `Verde`, `Azul`, `Marrom`, `Preta`, `Vermelha`
+
+Para efeito de cobrança existem duas categorias:
+
+- `black` — faixa **Preta**
+- `colored` — todas as demais (inclusive Vermelha)
+
+### Anuidade
+
+Valores em BRL, definidos em `computeAmount` (`src/services/pay-card/pay-card.service.ts`):
+
+| Categoria | Com desconto | Sem desconto |
+| --- | --- | --- |
+| Faixa Preta (`black`) | **R$ 85** | **R$ 105** |
+| Demais faixas (`colored`) | **R$ 55** | **R$ 85** |
+
+- O desconto vale até **08 de março do ano corrente, 23:59:59 UTC**
+  (`DISCOUNT_DEADLINE` em `src/shared/utils/consts.ts`, recalculado a cada ano).
+- Usuário sem faixa registrada é cobrado como `colored`.
+- Pagamento processado pelo Mercado Pago Checkout Pro.
+- O webhook é idempotente: reentrega do mesmo `paymentId` com o mesmo status não reprocessa.
+
+### Validade
+
+- A carteirinha vale **12 meses a partir da aprovação do pagamento** (`paymentDetails.paidAt`),
+  gravados em `paymentDetails.validUntil` e exibidos como `MM/AAAA`.
+- Pagamentos aprovados antes dessa regra usam `paymentDetails.updatedAt` como data de pagamento.
+- Válida = usuário `approved` **e** anuidade paga **e** `validUntil` no futuro
+  (`getCardValidity`, em `src/shared/utils/getCardValidity.ts`).
+- Pagar de novo (renovação) recomeça a contagem de 12 meses a partir do novo pagamento.
+
+### Carteirinha (`cardId`)
+
+Formato: `KTY-<ano>-<uuid>` — por exemplo `KTY-2026-9f1c…`.
+Gerado na **primeira** vez que o perfil é salvo e mantido depois disso: ele está impresso no QR
+Code do verso. Também é a chave de idempotência do checkout. Único no banco
+(`users_card_id_idx`). O campo "Nº registro" da frente mostra a forma curta
+`KTY-<ano>-<8 primeiros hex>`.
+
+### Validação pública
+
+- `GET /api/v1/cards/validate?cardId=…` e a página `/validar/:cardId` do site não exigem login.
+- Mostram só o que está impresso na frente: nome, foto, cidade, dojo, faixa, sensei e validade.
+  **CPF e data de nascimento ficam mascarados** (LGPD); e-mail, telefone e pagamento nunca saem.
+- Resultado: "Carteirinha válida até MM/AAAA" ou "inválida" com o motivo (vencida, não paga,
+  cadastro não aprovado), além da data e hora da consulta.
+
+### Aprovação
+
+- Só token com `isAdmin: true` aprova ou rejeita.
+- `GET /api/v1/admins/users/pending` lista os pendentes paginados (até 100 por página),
+  ordenados do mais antigo para o mais novo.
+- A decisão é binária: `approved` ou `rejected`. Não há fila de revisão nem histórico da decisão.
+
+## Fora de escopo hoje
+
+- Aplicativos nativos para App Store e Play Store (a prioridade é o site mobile-first).
+- Renovação automática de anuidade de um ano para o outro.
+- Emissão da carteirinha pela API — o site (`ifkpass-web`) renderiza a frente na tela e gera o PDF
+  frente e verso no navegador.
+- Histórico de graduações e exames de faixa.
+- Notificação de vencimento.
+- Autoatendimento administrativo (criar outro admin pela API).
+- Painel de relatórios ou exportação.
+
+## Métricas que importam
+
+- Taxa de conclusão: cadastros criados → perfis completos → pagamentos aprovados.
+- Tempo médio entre cadastro e aprovação pelo administrador.
+- Proporção de pagamentos feitos dentro do prazo de desconto.
+- Taxa de erro do webhook do Mercado Pago.
+
+Nada disso é instrumentado ainda — hoje só existe log estruturado em CloudWatch.
