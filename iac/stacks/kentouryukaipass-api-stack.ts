@@ -6,21 +6,39 @@ import * as apigatewayv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import * as acm from 'aws-cdk-lib/aws-certificatemanager';
+import * as route53 from 'aws-cdk-lib/aws-route53';
+import * as route53Targets from 'aws-cdk-lib/aws-route53-targets';
 import { Construct } from 'constructs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const SERVICE_NAME = 'ifkpass-api';
+const SERVICE_NAME = 'kentouryukaipass-api';
 const REGION = 'us-east-1';
 
-export class IfkpassApiStack extends cdk.Stack {
+// Zona DNS do domínio (Route 53; registro no registro.br). A API fica em
+// api.pass.<domínio>, mapeada na raiz (sem o stage no caminho).
+const HOSTED_ZONE = {
+  hostedZoneId: 'Z05944221UW8CNRHZNKRX',
+  zoneName: 'kentouryukai.com.br'
+};
+const API_DOMAIN = 'api.pass.kentouryukai.com.br';
+
+export class KentouryukaipassApiStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
 
-    // IAM Role para a Lambda
+    const photoBucketName = process.env.PROFILE_BUCKET_NAME;
+    if (!photoBucketName) {
+      throw new Error('PROFILE_BUCKET_NAME vazio no .env');
+    }
+
+    // IAM Role para a Lambda. Logs vêm da AWSLambdaBasicExecutionRole; fora
+    // isso, só o bucket de fotos e só o que o código usa (s3.service.ts):
+    // PutObject (URL pré-assinada), ListBucket e DeleteObject (limpeza diária).
     const lambdaRole = new iam.Role(this, 'ProxyLambdaRole', {
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-      description: 'Lambda execution role for IFKPass Proxy',
+      description: 'Lambda execution role for Kentouryukai Pass API',
       roleName: `${SERVICE_NAME}-role`,
       managedPolicies: [
         iam.ManagedPolicy.fromAwsManagedPolicyName(
@@ -31,21 +49,14 @@ export class IfkpassApiStack extends cdk.Stack {
 
     lambdaRole.addToPolicy(
       new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions: [
-          'stepfunctions:*',
-          'logs:*',
-          's3:*',
-          'rekognition:*',
-          'bedrock:*',
-          'dynamodb:*',
-          'textract:*',
-          'sqs:*',
-          'events:*',
-          'states:*',
-          'cognito-idp:*'
-        ],
-        resources: ['*']
+        actions: ['s3:PutObject', 's3:DeleteObject'],
+        resources: [`arn:aws:s3:::${photoBucketName}/*`]
+      })
+    );
+    lambdaRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:ListBucket'],
+        resources: [`arn:aws:s3:::${photoBucketName}`]
       })
     );
 
@@ -55,14 +66,12 @@ export class IfkpassApiStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.DESTROY
     });
 
+    // A AWS limita o total destas variáveis a 4 KB (as chaves JWT ocupam
+    // ~3 KB). Só repasse o que o código lê; não volte a pôr STAGE, SERVICE,
+    // VERSION, PORT, ACCOUNT_ID ou MERCADO_PAGO_PUBLIC_KEY (nunca usadas).
     const environment: Record<string, string> = {
-      STAGE: SERVICE_NAME,
-      SERVICE: SERVICE_NAME,
-      VERSION: '1.0.0',
       NODE_ENV: process.env.NODE_ENV || 'dev',
-      PORT: process.env.PORT || '3333',
       REGION: process.env.REGION || REGION,
-      ACCOUNT_ID: process.env.ACCOUNT_ID || '',
       // Database
       DATABASE_URL: process.env.DATABASE_URL || '',
       // JWT (legacy + RSA keys)
@@ -79,10 +88,16 @@ export class IfkpassApiStack extends cdk.Stack {
       PROFILE_BUCKET_NAME: process.env.PROFILE_BUCKET_NAME || '',
       // Mercado Pago
       MERCADO_PAGO_ACCESS_TOKEN: process.env.MERCADO_PAGO_ACCESS_TOKEN || '',
-      MERCADO_PAGO_PUBLIC_KEY: process.env.MERCADO_PAGO_PUBLIC_KEY || '',
       MERCADO_PAGO_WEBHOOK_URL: process.env.MERCADO_PAGO_WEBHOOK_URL || '',
       MERCADO_PAGO_WEBHOOK_SECRET:
         process.env.MERCADO_PAGO_WEBHOOK_SECRET || '',
+      // Anuidade (R$) e prazo do desconto (MM-DD). Vazio = valor padrão do
+      // código. Ver src/shared/lib/config/pricing.ts
+      PRICE_COLORED: process.env.PRICE_COLORED || '',
+      PRICE_COLORED_DISCOUNT: process.env.PRICE_COLORED_DISCOUNT || '',
+      PRICE_BLACK: process.env.PRICE_BLACK || '',
+      PRICE_BLACK_DISCOUNT: process.env.PRICE_BLACK_DISCOUNT || '',
+      DISCOUNT_DEADLINE: process.env.DISCOUNT_DEADLINE || '',
       // Site (retorno do checkout do Mercado Pago)
       WEB_APP_URL: process.env.WEB_APP_URL || '',
       // TEMPORÁRIO (fase de testes): códigos de login fixos (praticante e
@@ -105,7 +120,7 @@ export class IfkpassApiStack extends cdk.Stack {
       logGroup,
       role: lambdaRole,
       environment,
-      description: 'IFKPass Proxy Function',
+      description: 'Kentouryukai Pass API (proxy)',
       retryAttempts: 0,
       architecture: lambda.Architecture.X86_64
     });
@@ -116,7 +131,7 @@ export class IfkpassApiStack extends cdk.Stack {
     new events.Rule(this, 'DailyCleanupRule', {
       ruleName: `${SERVICE_NAME}-daily-cleanup`,
       description:
-        'Limpeza diária do IFK Pass (tokens, contas abandonadas, fotos)',
+        'Limpeza diária do Kentouryukai Pass (tokens, contas abandonadas, fotos)',
       schedule: events.Schedule.cron({ minute: '0', hour: '6' }),
       targets: [
         new targets.LambdaFunction(proxyFunction, {
@@ -131,7 +146,7 @@ export class IfkpassApiStack extends cdk.Stack {
     // $1,00/milhão de requisições em vez de $3,50/milhão da REST API.
     // payloadFormatVersion 1.0 mantém o evento no mesmo formato que os
     // handlers já esperam (event.httpMethod, event.path) — zero mudança de código.
-    // CORS para o site mobile-first (ifkpass-web). WEB_ORIGIN aceita várias
+    // CORS para o site mobile-first (kentouryukaipass-web). WEB_ORIGIN aceita várias
     // origens separadas por vírgula; o API Gateway responde o preflight
     // OPTIONS sozinho e injeta os headers CORS nas respostas da Lambda.
     const webOrigins = (process.env.WEB_ORIGIN || 'http://localhost:5173')
@@ -162,12 +177,55 @@ export class IfkpassApiStack extends cdk.Stack {
       )
     });
 
-    // Stage nomeado (em vez do $default implícito) para manter a mesma URL
-    // base que a REST API expunha (.../ifkpass-api/...).
+    // Stage nomeado (em vez do $default implícito): a URL base fica
+    // .../kentouryukaipass-api/... O código remove esse prefixo (src/index.ts).
     const stage = new apigatewayv2.HttpStage(this, 'ProxyApiStage', {
       httpApi: api,
       stageName: SERVICE_NAME,
       autoDeploy: true
+    });
+
+    // Domínio próprio: certificado HTTPS (validado por DNS na zona) +
+    // mapeamento da API na raiz + registro A/AAAA apontando para o gateway.
+    // O endereço *.execute-api continua funcionando (com o stage no caminho).
+    const zone = route53.HostedZone.fromHostedZoneAttributes(
+      this,
+      'Zone',
+      HOSTED_ZONE
+    );
+    const certificate = new acm.Certificate(this, 'ApiCertificate', {
+      domainName: API_DOMAIN,
+      validation: acm.CertificateValidation.fromDns(zone)
+    });
+    const domainName = new apigatewayv2.DomainName(this, 'ApiDomain', {
+      domainName: API_DOMAIN,
+      certificate
+    });
+    new apigatewayv2.ApiMapping(this, 'ApiDomainMapping', {
+      api,
+      domainName,
+      stage
+    });
+    const apiTarget = route53.RecordTarget.fromAlias(
+      new route53Targets.ApiGatewayv2DomainProperties(
+        domainName.regionalDomainName,
+        domainName.regionalHostedZoneId
+      )
+    );
+    new route53.ARecord(this, 'ApiAliasA', {
+      zone,
+      recordName: API_DOMAIN,
+      target: apiTarget
+    });
+    new route53.AaaaRecord(this, 'ApiAliasAAAA', {
+      zone,
+      recordName: API_DOMAIN,
+      target: apiTarget
+    });
+
+    new cdk.CfnOutput(this, 'ApiCustomDomainUrl', {
+      value: `https://${API_DOMAIN}`,
+      description: 'Endereço da API no domínio próprio'
     });
 
     new cdk.CfnOutput(this, 'ProxyFunctionName', {

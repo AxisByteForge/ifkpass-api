@@ -5,7 +5,7 @@ Documentação de apoio em `docs/`. **Este arquivo é a fonte de verdade sobre c
 
 ## O que é
 
-`ifkpass-api` — API serverless do **IFK Pass**, carteirinha digital de praticantes de karatê do IFK.
+`kentouryukaipass-api` — API serverless do **Kentouryukai Pass**, carteirinha digital dos praticantes de karatê da Kentouryukai.
 Cobre cadastro, login por código de e-mail, perfil do praticante, aprovação por administradores
 e pagamento da anuidade via Mercado Pago.
 
@@ -16,7 +16,7 @@ Produto e regras de negócio: `docs/PRD.md`.
 | Item | Tecnologia |
 | --- | --- |
 | Runtime | Node.js ≥ 24, TypeScript ESM, bundle CJS via `tsup` |
-| Compute | **Uma única** AWS Lambda (`ifkpass-api`) atrás de API Gateway proxy |
+| Compute | **Uma única** AWS Lambda (`kentouryukaipass-api`) atrás de API Gateway proxy |
 | Banco | **PostgreSQL** + Drizzle ORM (`postgres-js`) |
 | Auth | **JWT próprio RS256** (`jsonwebtoken`) — código de 6 dígitos por e-mail, sem senha |
 | E-mail | Resend |
@@ -116,18 +116,20 @@ Guia completo com exemplo de handler novo: `docs/CONVENTIONS.md`.
   `users/` que nenhum usuário referencia, com +24h. Fotos usam chave única por upload **de propósito**
   (o upload vai ao S3 antes do "Salvar"; sobrescrever trocaria a foto de um aprovado sem revisão) —
   não mude para chave fixa. Se o banco não tiver nenhuma foto em uso, a etapa das fotos não apaga nada.
-- O site que consome esta API fica em `../ifkpass-web` (React + Vite).
+- O site que consome esta API fica em `../kentouryukaipass-web` (React + Vite).
 
 ## Variáveis de ambiente
 
 `DATABASE_URL`, `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY` (ambas base64 de chaves RSA), `JWT_EXPIRATION`,
 `JWT_REFRESH_TOKEN_EXPIRATION`, `TOKEN_PREFIX`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`,
-`PROFILE_BUCKET_NAME`, `REGION`, `ACCOUNT_ID`, `MERCADO_PAGO_ACCESS_TOKEN`,
-`MERCADO_PAGO_PUBLIC_KEY`, `MERCADO_PAGO_WEBHOOK_URL`, `MERCADO_PAGO_WEBHOOK_SECRET`,
-`WEB_APP_URL` (retorno do checkout). `WEB_ORIGIN` é lida só pelo CDK (origens do CORS).
+`PROFILE_BUCKET_NAME`, `REGION`, `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_URL`, `MERCADO_PAGO_WEBHOOK_SECRET`,
+`WEB_APP_URL` (retorno do checkout), `PRICE_COLORED`, `PRICE_COLORED_DISCOUNT`, `PRICE_BLACK`,
+`PRICE_BLACK_DISCOUNT` e `DISCOUNT_DEADLINE` (anuidade e prazo do desconto, `MM-DD`; vazias usam os
+padrões de `src/shared/lib/config/pricing.ts`). `WEB_ORIGIN` é lida só pelo CDK (origens do CORS).
 
-A lista é repassada à Lambda em `iac/stacks/ifkpass-api-stack.ts`. **Variável nova precisa ser
-adicionada lá também**, senão existe local e some em produção.
+A lista é repassada à Lambda em `iac/stacks/kentouryukaipass-api-stack.ts`. **Variável nova precisa ser
+adicionada lá também**, senão existe local e some em produção. A AWS limita o total a **4 KB**
+(as chaves JWT já ocupam ~3 KB): o deploy falha com "exceeded the 4KB limit" se passar.
 
 ## Git
 

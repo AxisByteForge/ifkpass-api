@@ -46,7 +46,7 @@ Antes de integrar o frontend em produção (ou em paralelo com o setup), a API p
 
 ## Fase 1 — Setup do projeto `ifkpass-web`
 
-- Criar `../ifkpass-web` (irmão de `ifkpass-api/`).
+- Criar `../kentouryukaipass-web` (irmão de `kentouryukaipass-api/`).
 - Configurar Vite + React + TypeScript + Tailwind + Biome.
 - Configurar variáveis de ambiente (`VITE_API_BASE_URL`).
 - Implementar camada HTTP (`apiClient`):
@@ -73,7 +73,7 @@ Antes de integrar o frontend em produção (ou em paralelo com o setup), a API p
 ## Fase 3 — Jornada do Praticante (Mobile-first)
 
 1. **Perfil (`POST /api/v1/users/profile`):**
-   - Campos: `birthDate`, `city`, `cpf`, `dojo`, `rank` (select com as 8 faixas válidas: Branca, Amarela, Laranja, Verde, Azul, Marrom, Preta, Vermelha), `sensei`, `phone`.
+   - Campos: `birthDate`, `city`, `cpf`, `dojo`, `rank` (select com as 7 faixas válidas, na ordem: Branca, Laranja, Azul, Amarela, Verde, Marrom, Preta), `sensei`, `phone`.
    - Máscaras de CPF, telefone e data no input, enviando no formato esperado pela API.
 2. **Upload de foto (`POST /api/v1/users/profile/photo`):**
    - Chamar API para obter `uploadUrl` e `photoUrl`.

@@ -75,26 +75,32 @@ Todo usuário nasce `pending`. A decisão é só do **admin da federação**:
 
 ### Faixas (karatê)
 
-Faixas aceitas, normalizadas sem o prefixo "Faixa" e com inicial maiúscula:
+Faixas aceitas, normalizadas sem o prefixo "Faixa" e com inicial maiúscula, na ordem de
+graduação do Kyokushin (da iniciante à mais alta):
 
-`Branca`, `Amarela`, `Laranja`, `Verde`, `Azul`, `Marrom`, `Preta`, `Vermelha`
+`Branca`, `Laranja`, `Azul`, `Amarela`, `Verde`, `Marrom`, `Preta`
+
+Não existe faixa Vermelha. O kyu/dan exato ainda não é registrado, só a cor.
 
 Para efeito de cobrança existem duas categorias:
 
 - `black` — faixa **Preta**
-- `colored` — todas as demais (inclusive Vermelha)
+- `colored` — todas as demais
 
 ### Anuidade
 
-Valores em BRL, definidos em `computeAmount` (`src/services/pay-card/pay-card.service.ts`):
+Valores em BRL, configuráveis por variável de ambiente da Lambda
+(`src/shared/lib/config/pricing.ts`). Padrões, usados quando a variável falta ou é inválida:
 
 | Categoria | Com desconto | Sem desconto |
 | --- | --- | --- |
-| Faixa Preta (`black`) | **R$ 85** | **R$ 105** |
-| Demais faixas (`colored`) | **R$ 55** | **R$ 85** |
+| Faixa Preta (`black`) | **R$ 85** (`PRICE_BLACK_DISCOUNT`) | **R$ 105** (`PRICE_BLACK`) |
+| Demais faixas (`colored`) | **R$ 55** (`PRICE_COLORED_DISCOUNT`) | **R$ 85** (`PRICE_COLORED`) |
 
-- O desconto vale até **08 de março do ano corrente, 23:59:59 UTC**
-  (`DISCOUNT_DEADLINE` em `src/shared/utils/consts.ts`, recalculado a cada ano).
+- O desconto vale até o fim do dia **`DISCOUNT_DEADLINE`** (formato `MM-DD`, padrão `03-08`)
+  do ano corrente, 23:59:59 UTC. O ano é o da data do pagamento.
+- Mudar valor: editar o `.env` e fazer deploy (o deploy sobrescreve mudanças feitas direto no
+  console da Lambda). O texto "até 8 de março" da tela de pagamento do site é fixo.
 - Usuário sem faixa registrada é cobrado como `colored`.
 - Pagamento processado pelo Mercado Pago Checkout Pro.
 - O webhook é idempotente: reentrega do mesmo `paymentId` com o mesmo status não reprocessa.

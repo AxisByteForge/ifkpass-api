@@ -181,7 +181,7 @@ está em `strict`.
 ## Segurança
 
 - Segredo só por variável de ambiente, e toda variável nova precisa entrar também no
-  `environment` de `iac/stacks/ifkpass-api-stack.ts`.
+  `environment` de `iac/stacks/kentouryukaipass-api-stack.ts`.
 - Dado sensível não vai para log — use `logger`, que redige `password` e afins.
 - Qualquer campo sensível novo deve ser adicionado a `SENSITIVE_KEYS` em `src/shared/utils/logger.ts`.
 - Não devolva mensagem de erro de serviço externo direto ao cliente sem revisar o conteúdo.

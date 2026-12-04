@@ -20,13 +20,12 @@ export type BeltCategory = 'colored' | 'black';
 
 export enum KarateRank {
   BRANCA = 'Branca',
-  AMARELA = 'Amarela',
   LARANJA = 'Laranja',
-  VERDE = 'Verde',
   AZUL = 'Azul',
+  AMARELA = 'Amarela',
+  VERDE = 'Verde',
   MARROM = 'Marrom',
-  PRETA = 'Preta',
-  VERMELHA = 'Vermelha'
+  PRETA = 'Preta'
 }
 
 export interface PayCardOutput {

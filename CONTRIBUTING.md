@@ -1,6 +1,6 @@
 # Contribuindo
 
-Obrigado por contribuir com o IFK Pass. Este guia cobre o fluxo de trabalho; as regras de código
+Obrigado por contribuir com o Kentouryukai Pass. Este guia cobre o fluxo de trabalho; as regras de código
 estão em [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) e o funcionamento do sistema em
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
@@ -64,7 +64,7 @@ Um assunto por commit. Mudança de schema Drizzle vai no mesmo commit que a migr
 - [ ] Rota nova foi registrada na tabela de `src/index.ts`.
 - [ ] Service novo tem `.spec.ts` cobrindo sucesso e cada caminho de erro.
 - [ ] Variável de ambiente nova foi adicionada ao `environment` em
-      `iac/stacks/ifkpass-api-stack.ts` **e** ao `.env.example`.
+      `iac/stacks/kentouryukaipass-api-stack.ts` **e** ao `.env.example`.
 - [ ] Mudança de schema tem migration commitada em `drizzle/migrations/`.
 - [ ] Endpoint novo ou alterado está em `docs/API.md`.
 - [ ] Mudança de regra de negócio (valor, prazo, faixa) está em `docs/PRD.md`.
