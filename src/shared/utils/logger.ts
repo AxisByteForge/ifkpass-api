@@ -18,11 +18,21 @@ type LoggerPayload = {
   error?: unknown;
 };
 
+// Nunca vão para o log: credenciais (código de login, tokens, URL assinada)
+// e dados pessoais do praticante.
 const SENSITIVE_KEYS = new Set([
   'password',
   'newPassword',
   'oldPassword',
-  'confirmPassword'
+  'confirmPassword',
+  'code',
+  'accessToken',
+  'refreshToken',
+  'uploadUrl',
+  'email',
+  'cpf',
+  'phone',
+  'birthDate'
 ]);
 
 const sanitizePayload = (payload: unknown): unknown => {
@@ -48,20 +58,32 @@ const sanitizePayload = (payload: unknown): unknown => {
   );
 };
 
+const parseJson = (value: string): unknown => {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return value;
+  }
+};
+
+// O corpo da resposta é uma string JSON (ex.: tokens do login): abre,
+// limpa e loga o objeto
+const sanitizeResponse = (response: LoggerResponse): LoggerResponse => {
+  if (typeof response?.body !== 'string') {
+    return sanitizePayload(response) as LoggerResponse;
+  }
+  return {
+    ...response,
+    body: sanitizePayload(parseJson(response.body))
+  };
+};
+
 const logger = (
   event: LoggerEvent,
   response: LoggerResponse,
   error?: unknown
 ): void => {
-  let parsedBody: unknown;
-
-  if (event?.body) {
-    try {
-      parsedBody = JSON.parse(event.body);
-    } catch {
-      parsedBody = event.body;
-    }
-  }
+  const parsedBody = event?.body ? parseJson(event.body) : undefined;
 
   const logObject: LoggerPayload = {
     request: {
@@ -69,7 +91,7 @@ const logger = (
       path: event?.path ?? null,
       method: event?.httpMethod ?? null
     },
-    response
+    response: sanitizeResponse(response)
   };
 
   if (error instanceof Error) {

@@ -47,9 +47,33 @@ describe('logger', () => {
 
     const logged = JSON.parse(consoleLogSpy.mock.calls[0][0]);
     expect(logged.request.body).toEqual({
-      email: 'user@example.com',
+      email: '[REDACTED]',
       password: '[REDACTED]',
       newPassword: '[REDACTED]'
+    });
+  });
+
+  it('should redact login codes and tokens, including inside the response body', () => {
+    const event = {
+      body: JSON.stringify({ email: 'a@b.com', code: '123456' }),
+      path: '/api/v1/users/auth',
+      httpMethod: 'POST'
+    };
+    const response = {
+      statusCode: 200,
+      body: JSON.stringify({ accessToken: 'eyJ.a', refreshToken: 'eyJ.r' })
+    };
+
+    logger(event, response);
+
+    const logged = JSON.parse(consoleLogSpy.mock.calls[0][0]);
+    expect(logged.request.body).toEqual({
+      email: '[REDACTED]',
+      code: '[REDACTED]'
+    });
+    expect(logged.response).toEqual({
+      statusCode: 200,
+      body: { accessToken: '[REDACTED]', refreshToken: '[REDACTED]' }
     });
   });
 
