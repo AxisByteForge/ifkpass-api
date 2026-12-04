@@ -6,12 +6,23 @@ import * as apigatewayv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as targets from 'aws-cdk-lib/aws-events-targets';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import * as acm from 'aws-cdk-lib/aws-certificatemanager';
+import * as route53 from 'aws-cdk-lib/aws-route53';
+import * as route53Targets from 'aws-cdk-lib/aws-route53-targets';
 import { Construct } from 'constructs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const SERVICE_NAME = 'kentouryukaipass-api';
 const REGION = 'us-east-1';
+
+// Zona DNS do domínio (Route 53; registro no registro.br). A API fica em
+// api.pass.<domínio>, mapeada na raiz (sem o stage no caminho).
+const HOSTED_ZONE = {
+  hostedZoneId: 'Z05944221UW8CNRHZNKRX',
+  zoneName: 'kentouryukai.com.br'
+};
+const API_DOMAIN = 'api.pass.kentouryukai.com.br';
 
 export class KentouryukaipassApiStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
@@ -172,6 +183,49 @@ export class KentouryukaipassApiStack extends cdk.Stack {
       httpApi: api,
       stageName: SERVICE_NAME,
       autoDeploy: true
+    });
+
+    // Domínio próprio: certificado HTTPS (validado por DNS na zona) +
+    // mapeamento da API na raiz + registro A/AAAA apontando para o gateway.
+    // O endereço *.execute-api continua funcionando (com o stage no caminho).
+    const zone = route53.HostedZone.fromHostedZoneAttributes(
+      this,
+      'Zone',
+      HOSTED_ZONE
+    );
+    const certificate = new acm.Certificate(this, 'ApiCertificate', {
+      domainName: API_DOMAIN,
+      validation: acm.CertificateValidation.fromDns(zone)
+    });
+    const domainName = new apigatewayv2.DomainName(this, 'ApiDomain', {
+      domainName: API_DOMAIN,
+      certificate
+    });
+    new apigatewayv2.ApiMapping(this, 'ApiDomainMapping', {
+      api,
+      domainName,
+      stage
+    });
+    const apiTarget = route53.RecordTarget.fromAlias(
+      new route53Targets.ApiGatewayv2DomainProperties(
+        domainName.regionalDomainName,
+        domainName.regionalHostedZoneId
+      )
+    );
+    new route53.ARecord(this, 'ApiAliasA', {
+      zone,
+      recordName: API_DOMAIN,
+      target: apiTarget
+    });
+    new route53.AaaaRecord(this, 'ApiAliasAAAA', {
+      zone,
+      recordName: API_DOMAIN,
+      target: apiTarget
+    });
+
+    new cdk.CfnOutput(this, 'ApiCustomDomainUrl', {
+      value: `https://${API_DOMAIN}`,
+      description: 'Endereço da API no domínio próprio'
     });
 
     new cdk.CfnOutput(this, 'ProxyFunctionName', {

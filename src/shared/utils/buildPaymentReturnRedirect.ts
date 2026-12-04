@@ -37,12 +37,16 @@ export const buildPaymentReturnRedirect = (
  * URL pública da rota de retorno desta API, derivada da própria requisição
  * (domínio + stage). É https mesmo em dev, o que o Mercado Pago exige para
  * aceitar back_urls com auto_return — URLs localhost são descartadas por ele.
+ * O stage só entra no caminho no endereço da AWS (*.execute-api…): no
+ * domínio próprio (api.pass.kentouryukai.com.br) a API fica na raiz.
  */
 export const buildCheckoutReturnUrl = (
   domainName: string | undefined,
   stage: string | undefined
 ): string | undefined => {
   if (!domainName) return undefined;
-  const stagePrefix = stage && stage !== '$default' ? `/${stage}` : '';
+  const awsDomain = domainName.includes('.execute-api.');
+  const stagePrefix =
+    awsDomain && stage && stage !== '$default' ? `/${stage}` : '';
   return `https://${domainName}${stagePrefix}/api/v1/mercado-pago/return`;
 };

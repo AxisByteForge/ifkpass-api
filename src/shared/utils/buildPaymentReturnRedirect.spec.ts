@@ -46,15 +46,24 @@ describe('buildPaymentReturnRedirect', () => {
 });
 
 describe('buildCheckoutReturnUrl', () => {
-  it('includes a named stage', () => {
+  it('includes a named stage on the AWS domain', () => {
     expect(
       buildCheckoutReturnUrl(
         'abc.execute-api.us-east-1.amazonaws.com',
-        'ifkpass-api'
+        'kentouryukaipass-api'
       )
     ).toBe(
-      'https://abc.execute-api.us-east-1.amazonaws.com/ifkpass-api/api/v1/mercado-pago/return'
+      'https://abc.execute-api.us-east-1.amazonaws.com/kentouryukaipass-api/api/v1/mercado-pago/return'
     );
+  });
+
+  it('omits the stage on a custom domain (API mapped at the root)', () => {
+    expect(
+      buildCheckoutReturnUrl(
+        'api.pass.kentouryukai.com.br',
+        'kentouryukaipass-api'
+      )
+    ).toBe('https://api.pass.kentouryukai.com.br/api/v1/mercado-pago/return');
   });
 
   it('omits the $default stage', () => {
@@ -64,6 +73,8 @@ describe('buildCheckoutReturnUrl', () => {
   });
 
   it('returns undefined without a domain (local invoke)', () => {
-    expect(buildCheckoutReturnUrl(undefined, 'ifkpass-api')).toBeUndefined();
+    expect(
+      buildCheckoutReturnUrl(undefined, 'kentouryukaipass-api')
+    ).toBeUndefined();
   });
 });
