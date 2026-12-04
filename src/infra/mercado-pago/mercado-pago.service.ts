@@ -17,6 +17,7 @@ export const createCheckoutPreference = async (
   const accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
 
   const webhookUrl = process.env.MERCADO_PAGO_WEBHOOK_URL;
+  const webAppUrl = process.env.WEB_APP_URL?.replace(/\/$/, '');
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${accessToken}`,
@@ -43,7 +44,18 @@ export const createCheckoutPreference = async (
     },
     metadata: input.metadata,
     external_reference: input.metadata?.userId,
-    notification_url: webhookUrl
+    notification_url: webhookUrl,
+    // Brings the user back to the web app after checkout
+    ...(webAppUrl && {
+      back_urls: {
+        success: `${webAppUrl}/pagamento/retorno`,
+        pending: `${webAppUrl}/pagamento/retorno`,
+        failure: `${webAppUrl}/pagamento/retorno`
+      }
+    }),
+    // O Mercado Pago recusa auto_return (400 invalid_auto_return) com URL de
+    // retorno localhost/http; em dev o usuário volta pelo botão do checkout.
+    ...(webAppUrl?.startsWith('https://') && { auto_return: 'approved' })
   };
 
   const response = await fetch(

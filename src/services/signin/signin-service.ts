@@ -74,17 +74,25 @@ export const signinUserService = async (
 
   const code = generateCode();
 
-  await Promise.all([
-    createAuthToken({
-      userId: user.isAdmin ? null : user.id,
-      adminId: user.isAdmin ? user.id : null,
-      token: code,
-      type: 'login_code',
-      expiresAt: getTokenExpiresAt()
-    }),
+  await createAuthToken({
+    userId: user.isAdmin ? null : user.id,
+    adminId: user.isAdmin ? user.id : null,
+    token: code,
+    type: 'login_code',
+    expiresAt: getTokenExpiresAt()
+  });
 
-    sendVerificationCode(user.email, code)
-  ]);
+  // TEMPORÁRIO: o Resend (sem domínio verificado) só entrega para o e-mail
+  // do dono da conta. Falha no envio não derruba o login — o código já está
+  // gravado em auth_tokens. Remover quando o domínio estiver verificado.
+  try {
+    await sendVerificationCode(user.email, code);
+  } catch (error) {
+    console.error('[signin] falha ao enviar código por e-mail', {
+      userId: user.id,
+      reason: error instanceof Error ? error.message : String(error)
+    });
+  }
 
   return right({
     message: 'Email verified successfully'

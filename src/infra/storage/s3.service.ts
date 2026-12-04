@@ -3,8 +3,13 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const region = process.env.REGION ?? '';
 
+// WHEN_REQUIRED: sem isso o SDK (>= 3.729) assina a URL pré-assinada com o
+// CRC32 de um corpo vazio (x-amz-checksum-crc32=AAAAAA==) e o S3 rejeita o
+// upload real do navegador por divergência de checksum.
 export const s3Client = new S3Client({
-  region
+  region,
+  requestChecksumCalculation: 'WHEN_REQUIRED',
+  responseChecksumValidation: 'WHEN_REQUIRED'
 });
 
 export const getPresignedUploadUrl = async (
