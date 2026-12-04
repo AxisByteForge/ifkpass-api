@@ -97,7 +97,7 @@ cada container quente segura conexões e o Postgres satura. Avaliar RDS Proxy, P
 ### 🟡 Produto
 
 - [x] Rota de consulta da própria carteirinha (`GET /api/v1/users/me`).
-- [x] Frontend web mobile-first — entregue em `../ifkpass-web` conforme `../PLAN.md`
+- [x] Frontend web mobile-first — entregue em `../kentouryukaipass-web` conforme `../PLAN.md`
       (referência visual: `../carteirinha_frente.html` e `../carteitinha_verso.html`).
 - [x] Data de validade da carteirinha — 12 meses a partir do pagamento (ver PRD e ADR-011).
 - [ ] Aviso de vencimento: a validade já é de 12 meses por pagamento, mas ninguém é avisado
@@ -130,7 +130,7 @@ cada container quente segura conexões e o Postgres satura. Avaliar RDS Proxy, P
   outro usuário e código de usuário usado com e-mail de admin (ambos `401`).
 - **2026-12-03** — Pré-requisitos do site mobile-first: `GET /api/v1/users/me`, CORS no
   `HttpApi`, validade de 12 meses (`paidAt`/`validUntil`), `cardId` estável, rota pública
-  `GET /api/v1/cards/validate` e `back_urls` do Mercado Pago. Site em `../ifkpass-web`.
+  `GET /api/v1/cards/validate` e `back_urls` do Mercado Pago. Site em `../kentouryukaipass-web`.
 - **2026-12-03** — `!drizzle` no `biome.json`: o lint não reformata mais os snapshots.
 - **2026-12-03** — Documentação para desenvolvimento assistido por IA: `CLAUDE.md`, `AGENTS.md`,
   `docs/ARCHITECTURE.md`, `docs/CONVENTIONS.md`, `docs/PRD.md`, `docs/API.md`, `docs/DECISIONS.md`,

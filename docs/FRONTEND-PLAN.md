@@ -46,7 +46,7 @@ Antes de integrar o frontend em produção (ou em paralelo com o setup), a API p
 
 ## Fase 1 — Setup do projeto `ifkpass-web`
 
-- Criar `../ifkpass-web` (irmão de `ifkpass-api/`).
+- Criar `../kentouryukaipass-web` (irmão de `kentouryukaipass-api/`).
 - Configurar Vite + React + TypeScript + Tailwind + Biome.
 - Configurar variáveis de ambiente (`VITE_API_BASE_URL`).
 - Implementar camada HTTP (`apiClient`):

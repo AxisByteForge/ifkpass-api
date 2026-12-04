@@ -116,7 +116,7 @@ Guia completo com exemplo de handler novo: `docs/CONVENTIONS.md`.
   `users/` que nenhum usuário referencia, com +24h. Fotos usam chave única por upload **de propósito**
   (o upload vai ao S3 antes do "Salvar"; sobrescrever trocaria a foto de um aprovado sem revisão) —
   não mude para chave fixa. Se o banco não tiver nenhuma foto em uso, a etapa das fotos não apaga nada.
-- O site que consome esta API fica em `../ifkpass-web` (React + Vite).
+- O site que consome esta API fica em `../kentouryukaipass-web` (React + Vite).
 
 ## Variáveis de ambiente
 
