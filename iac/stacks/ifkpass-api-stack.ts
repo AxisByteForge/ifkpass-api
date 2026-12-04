@@ -3,6 +3,8 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as apigatewayv2 from 'aws-cdk-lib/aws-apigatewayv2';
+import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { Construct } from 'constructs';
 import { fileURLToPath } from 'node:url';
@@ -106,6 +108,22 @@ export class IfkpassApiStack extends cdk.Stack {
       description: 'IFKPass Proxy Function',
       retryAttempts: 0,
       architecture: lambda.Architecture.X86_64
+    });
+
+    // Limpeza diária às 03:00 de Brasília (06:00 UTC): códigos de login
+    // velhos, contas abandonadas e fotos sem dono. Chama a mesma Lambda com
+    // { job: 'daily-cleanup' } — ver src/handlers/daily-cleanup.
+    new events.Rule(this, 'DailyCleanupRule', {
+      ruleName: `${SERVICE_NAME}-daily-cleanup`,
+      description:
+        'Limpeza diária do IFK Pass (tokens, contas abandonadas, fotos)',
+      schedule: events.Schedule.cron({ minute: '0', hour: '6' }),
+      targets: [
+        new targets.LambdaFunction(proxyFunction, {
+          event: events.RuleTargetInput.fromObject({ job: 'daily-cleanup' }),
+          retryAttempts: 2
+        })
+      ]
     });
 
     // HTTP API em vez de REST API: mesmo comportamento de proxy (qualquer

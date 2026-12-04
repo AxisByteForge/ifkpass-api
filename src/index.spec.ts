@@ -12,6 +12,7 @@ import { payCard } from './handlers/pay-card';
 import { sendPhoto } from './handlers/send-photo';
 import { signinUser } from './handlers/signin';
 import { refreshToken } from './handlers/refresh-token';
+import { runDailyCleanup } from './handlers/daily-cleanup';
 
 vi.mock('@/shared/lib/db', () => ({
   db: {}
@@ -30,6 +31,10 @@ vi.mock('./handlers/pay-card');
 vi.mock('./handlers/send-photo');
 vi.mock('./handlers/signin');
 vi.mock('./handlers/refresh-token');
+vi.mock('./handlers/daily-cleanup', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./handlers/daily-cleanup')>()),
+  runDailyCleanup: vi.fn().mockResolvedValue({ ok: true })
+}));
 
 process.env.REGION = 'us-test-1';
 process.env.PROFILE_BUCKET_NAME = 'test-bucket-name';
@@ -301,5 +306,36 @@ describe('Lambda Handler', () => {
 
       expect(result).toEqual(mockResponse);
     });
+  });
+});
+
+describe('Daily cleanup (EventBridge)', () => {
+  const context = { getRemainingTimeInMillis: () => 30000 } as Context;
+
+  beforeEach(() => vi.mocked(runDailyCleanup).mockClear());
+
+  it('runs the cleanup for the scheduled event', async () => {
+    const result = await handler(
+      { job: 'daily-cleanup' } as unknown as APIGatewayProxyEvent,
+      context
+    );
+
+    expect(runDailyCleanup).toHaveBeenCalledTimes(1);
+    expect(result.statusCode).toBe(200);
+  });
+
+  it('is never triggered by an HTTP request, even with job in the body', async () => {
+    await handler(
+      {
+        httpMethod: 'POST',
+        path: '/api/v1/users/signin',
+        body: JSON.stringify({ job: 'daily-cleanup' }),
+        headers: {},
+        requestContext: {}
+      } as unknown as APIGatewayProxyEvent,
+      context
+    );
+
+    expect(runDailyCleanup).not.toHaveBeenCalled();
   });
 });

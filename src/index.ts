@@ -22,11 +22,18 @@ import { validateCard } from './handlers/validate-card';
 import { mercadoPagoReturn } from './handlers/mercado-pago-return';
 import { listUsers } from './handlers/list-users';
 import { setCardStatus } from './handlers/set-card-status';
+import { isDailyCleanupEvent, runDailyCleanup } from './handlers/daily-cleanup';
 
 export const handler = async (
   event: APIGatewayProxyEvent,
   context: Context
 ): Promise<APIGatewayProxyResult> => {
+  // Agendamento diário (EventBridge), não é requisição HTTP
+  if (isDailyCleanupEvent(event)) {
+    const summary = await runDailyCleanup();
+    return { statusCode: 200, body: JSON.stringify(summary) };
+  }
+
   const routes: any = {
     GET: {
       '/api/v1/admins/users/pending': listPendingUsers,

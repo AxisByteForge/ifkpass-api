@@ -110,7 +110,26 @@ const markTokenAsUsed = async (tokenId: string): Promise<void> => {
     .where(eq(authTokens.id, tokenId));
 };
 
+/**
+ * Limpeza diária: apaga códigos de login que já não servem para nada
+ * (usados ou vencidos) criados há mais de `olderThanHours`. A folga deixa
+ * o histórico do dia disponível para investigar problemas de login.
+ */
+const deleteStaleAuthTokens = async (olderThanHours = 24): Promise<number> => {
+  const deleted = await db
+    .delete(authTokens)
+    .where(
+      and(
+        sql`(${authTokens.used} = true or ${authTokens.expiresAt} < now())`,
+        sql`${authTokens.createdAt} < now() - make_interval(hours => ${olderThanHours})`
+      )
+    )
+    .returning({ id: authTokens.id });
+  return deleted.length;
+};
+
 export {
+  deleteStaleAuthTokens,
   countRecentTokens,
   getLastLoginTokenCreatedAt,
   invalidateLoginCodes,

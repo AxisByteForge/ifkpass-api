@@ -110,6 +110,12 @@ Guia completo com exemplo de handler novo: `docs/CONVENTIONS.md`.
   dado impresso (`REVIEW_SENSITIVE_FIELDS` em `src/shared/utils/review.ts`).
 - `GET /api/v1/cards/validate` é **pública**: nunca adicione CPF, e-mail, telefone ou
   nascimento à resposta (há spec garantindo isso).
+- **Limpeza diária** (EventBridge, 06:00 UTC) chama a mesma Lambda com `{ job: 'daily-cleanup' }`
+  (`src/handlers/daily-cleanup`, `src/services/daily-cleanup`). Apaga: códigos de login usados/vencidos
+  há +24h; contas abandonadas (30 dias em `pending`, sem CPF, foto, pagamento ou revisão); fotos em
+  `users/` que nenhum usuário referencia, com +24h. Fotos usam chave única por upload **de propósito**
+  (o upload vai ao S3 antes do "Salvar"; sobrescrever trocaria a foto de um aprovado sem revisão) —
+  não mude para chave fixa. Se o banco não tiver nenhuma foto em uso, a etapa das fotos não apaga nada.
 - O site que consome esta API fica em `../ifkpass-web` (React + Vite).
 
 ## Variáveis de ambiente

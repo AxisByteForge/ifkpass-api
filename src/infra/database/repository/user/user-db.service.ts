@@ -230,3 +230,43 @@ export const findUsersByStatus = async (
     total: totalResult[0]?.count ?? 0
   };
 };
+
+/**
+ * Limpeza diária: apaga contas abandonadas — criadas há mais de
+ * `olderThanDays`, ainda em análise, nunca revisadas, sem CPF, sem foto e
+ * sem pagamento. Quem tem histórico (aprovado, recusado, cancelado, pago)
+ * nunca entra aqui. Os códigos de login da conta caem junto (cascade).
+ */
+export const deleteAbandonedUsers = async (
+  olderThanDays = 30
+): Promise<number> => {
+  const deleted = await db
+    .delete(users)
+    .where(
+      and(
+        eq(users.status, 'pending'),
+        sql`${users.reviewedAt} is null`,
+        sql`${users.cpf} is null`,
+        sql`${users.photoUrl} is null`,
+        sql`coalesce((${users.paymentDetails}->>'alreadyPaid')::boolean, false) = false`,
+        sql`${users.createdAt} < now() - make_interval(days => ${olderThanDays})`
+      )
+    )
+    .returning({ id: users.id });
+  return deleted.length;
+};
+
+/** Todas as fotos em uso (para não apagar nenhuma na limpeza do bucket). */
+export const listPhotoUrls = async (): Promise<string[]> => {
+  const rows = await db
+    .select({ photoUrl: users.photoUrl })
+    .from(users)
+    .where(sql`${users.photoUrl} is not null`);
+  return rows.map((row) => row.photoUrl as string);
+};
+
+/** Quantidade total de usuários (trava de segurança da limpeza de fotos). */
+export const countUsers = async (): Promise<number> => {
+  const [row] = await db.select({ count: count() }).from(users);
+  return row?.count ?? 0;
+};

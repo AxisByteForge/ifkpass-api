@@ -1,4 +1,9 @@
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import {
+  DeleteObjectsCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client
+} from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 const region = process.env.REGION ?? '';
@@ -26,4 +31,55 @@ export const getPresignedUploadUrl = async (
   const photoUrl = `https://${bucketName}.s3.amazonaws.com/${key}`;
 
   return { photoUrl, uploadUrl };
+};
+
+export interface StoredObject {
+  key: string;
+  lastModified: Date;
+}
+
+/** Lista todos os objetos de um prefixo (pagina de 1000 em 1000). */
+export const listObjects = async (
+  bucketName: string,
+  prefix: string
+): Promise<StoredObject[]> => {
+  const objects: StoredObject[] = [];
+  let continuationToken: string | undefined;
+  do {
+    const page = await s3Client.send(
+      new ListObjectsV2Command({
+        Bucket: bucketName,
+        Prefix: prefix,
+        ContinuationToken: continuationToken
+      })
+    );
+    for (const item of page.Contents ?? []) {
+      if (item.Key && item.LastModified) {
+        objects.push({ key: item.Key, lastModified: item.LastModified });
+      }
+    }
+    continuationToken = page.IsTruncated
+      ? page.NextContinuationToken
+      : undefined;
+  } while (continuationToken);
+  return objects;
+};
+
+/** Apaga objetos em lotes de até 1000 (limite do S3). Retorna quantos. */
+export const deleteObjects = async (
+  bucketName: string,
+  keys: string[]
+): Promise<number> => {
+  let deleted = 0;
+  for (let i = 0; i < keys.length; i += 1000) {
+    const batch = keys.slice(i, i + 1000);
+    const result = await s3Client.send(
+      new DeleteObjectsCommand({
+        Bucket: bucketName,
+        Delete: { Objects: batch.map((Key) => ({ Key })), Quiet: true }
+      })
+    );
+    deleted += batch.length - (result.Errors?.length ?? 0);
+  }
+  return deleted;
 };
