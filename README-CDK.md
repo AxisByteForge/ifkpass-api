@@ -159,15 +159,15 @@ ACCOUNT_ID=972210179301
 
 #### DEV
 - `USERS_TABLE_NAME`: users-dev
-- `PROFILE_BUCKET_NAME`: ifkpass-profile-photos-dev
+- `PROFILE_BUCKET_NAME`: kentouryukai-profile-photos-dev
 
 #### HML
 - `USERS_TABLE_NAME`: users-hml
-- `PROFILE_BUCKET_NAME`: ifkpass-profile-photos-hml
+- `PROFILE_BUCKET_NAME`: kentouryukai-profile-photos-hml
 
 #### PRD
 - `USERS_TABLE_NAME`: users-prd
-- `PROFILE_BUCKET_NAME`: ifkpass-profile-photos-prd
+- `PROFILE_BUCKET_NAME`: kentouryukai-profile-photos-prd
 
 ## 🔑 Primeiro Deploy
 
