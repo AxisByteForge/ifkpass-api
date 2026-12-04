@@ -32,6 +32,20 @@ const userDbData = (user: User): UserDbData => ({
 
 const toDateOrNull = (value: string | null) => (value ? new Date(value) : null);
 
+/**
+ * Contas com o CPF informado (só dígitos). Compara pelos dígitos para achar
+ * também cadastros antigos gravados com máscara ("000.000.000-00").
+ */
+export const findUsersByCpf = async (
+  cpfDigits: string
+): Promise<UserDbData[]> => {
+  const rows = await db
+    .select()
+    .from(users)
+    .where(sql`regexp_replace(${users.cpf}, '\\D', '', 'g') = ${cpfDigits}`);
+  return rows.map(userDbData);
+};
+
 export const findUserByEmail = async (
   email: string
 ): Promise<UserDbData | null> => {

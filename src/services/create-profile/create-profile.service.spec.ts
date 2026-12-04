@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createProfile } from './create-profile.service';
 import {
   findUserById,
+  findUsersByCpf,
   updateUser
 } from '@/infra/database/repository/user/user-db.service';
 import {
@@ -39,6 +40,47 @@ describe('CreateProfile Service', () => {
     vi.mocked(normalizePhone).mockImplementation((phone) =>
       phone.replace(/\D/g, '')
     );
+    vi.mocked(findUsersByCpf).mockResolvedValue([]);
+  });
+
+  describe('CPF uniqueness', () => {
+    const body = {
+      birthDate: '1990-01-01',
+      city: 'São Paulo/SP',
+      cpf: '123.456.789-09',
+      dojo: 'Dojo',
+      rank: 'amarela',
+      sensei: 'Sensei',
+      phone: '11999999999'
+    };
+
+    it('blocks a CPF already used by another account (409)', async () => {
+      vi.mocked(findUserById).mockResolvedValue(mockUser);
+      vi.mocked(findUsersByCpf).mockResolvedValue([
+        { ...mockUser, id: 'other-account', email: 'outro@example.com' }
+      ]);
+
+      const result = await createProfile({ id: 'user-123', body });
+
+      expect(findUsersByCpf).toHaveBeenCalledWith('12345678909');
+      expect(result.isLeft()).toBe(true);
+      if (result.isLeft()) expect(result.value.statusCode).toBe(409);
+      expect(updateUser).not.toHaveBeenCalled();
+    });
+
+    it('lets the owner save again with the same CPF and stores digits only', async () => {
+      vi.mocked(findUserById).mockResolvedValue(mockUser);
+      vi.mocked(findUsersByCpf).mockResolvedValue([mockUser]);
+      vi.mocked(updateUser).mockResolvedValue();
+
+      const result = await createProfile({ id: 'user-123', body });
+
+      expect(result.isRight()).toBe(true);
+      expect(updateUser).toHaveBeenCalledWith(
+        'user-123',
+        expect.objectContaining({ cpf: '12345678909' })
+      );
+    });
   });
 
   describe('Profile Creation', () => {

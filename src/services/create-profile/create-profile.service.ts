@@ -1,5 +1,6 @@
 import {
   findUserById,
+  findUsersByCpf,
   updateUser
 } from '@/infra/database/repository/user/user-db.service';
 import {
@@ -24,6 +25,17 @@ export const createProfile = async (
     return left({
       reason: 'User not found',
       statusCode: 404
+    });
+  }
+
+  // Um CPF = uma pessoa = uma carteirinha. Bloqueia o mesmo CPF em outra
+  // conta (ex.: a pessoa se cadastrou de novo com outro e-mail).
+  const cpf = input.body.cpf.replace(/\D/g, '');
+  const sameCpf = await findUsersByCpf(cpf);
+  if (sameCpf.some((other) => other.id !== user.id)) {
+    return left({
+      reason: 'CPF already registered to another account',
+      statusCode: 409
     });
   }
 
@@ -66,7 +78,7 @@ export const createProfile = async (
     ...(resubmitted && { resubmittedAt: now }),
     birthDate: input.body.birthDate,
     city: input.body.city,
-    cpf: input.body.cpf,
+    cpf,
     dojo: input.body.dojo,
     rank: normalizedRank,
     sensei: input.body.sensei,
