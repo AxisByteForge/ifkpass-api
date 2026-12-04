@@ -4,7 +4,7 @@ import { authenticate as authenticateService } from '@/services/authenticate/aut
 import { mapZodErrorToFailure } from '@/shared/utils/map-error-to-failure';
 
 const schema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().toLowerCase().email(),
   code: z.string().length(6)
 });
 

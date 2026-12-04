@@ -6,7 +6,8 @@ import { mapZodErrorToFailure } from '@/shared/utils/map-error-to-failure';
 export const schema = z.object({
   name: z.string(),
   lastName: z.string(),
-  email: z.string().email()
+  // Minúsculo e sem espaços: "Ana@Gmail.com" e "ana@gmail.com" são a mesma conta
+  email: z.string().trim().toLowerCase().email()
 });
 
 export const createUser = async (
