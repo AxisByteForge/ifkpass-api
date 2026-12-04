@@ -102,7 +102,9 @@ cada container quente segura conexões e o Postgres satura. Avaliar RDS Proxy, P
 - [x] Assinatura do presidente na frente da carteirinha: scan (`../assinatura.jpeg`) tratado por
       `npm run assets` em `ifkpass-web/src/assets/assinatura-shihan.webp`.
 - [ ] Histórico de pagamentos — `paymentDetails` guarda só o estado atual, sobrescrito a cada evento.
-- [ ] Registro de quem aprovou/rejeitou e quando.
+- [x] Registro de quem aprovou/rejeitou e quando (`reviewedBy`, `reviewedAt`), motivo da
+      recusa, reenvio após correção e cancelamento/reativação da carteirinha.
+- [ ] Avisar por e-mail a recusa/cancelamento (hoje o motivo aparece só na tela).
 
 ### 🟢 Qualidade
 

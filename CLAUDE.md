@@ -103,6 +103,11 @@ Guia completo com exemplo de handler novo: `docs/CONVENTIONS.md`.
 - O HTTP API entrega headers em **minúsculas**: leia `headers.Authorization ?? headers.authorization`.
 - `cardId` é gerado uma única vez e está impresso no QR Code da carteirinha — não o regenere.
 - Validade da carteirinha só via `getCardValidity` (`src/shared/utils/getCardValidity.ts`).
+- Status: `pending | approved | rejected | revoked`. `revoked` = carteirinha cancelada pelo admin
+  (motivo em `rejectionNote`). Status novo precisa ser tratado em `getCardValidity`, `pay-card`
+  e na lista `USER_STATUSES`.
+- `create-profile` muda status: recusado → `pending` (reenvio); aprovado → `pending` só se mudou
+  dado impresso (`REVIEW_SENSITIVE_FIELDS` em `src/shared/utils/review.ts`).
 - `GET /api/v1/cards/validate` é **pública**: nunca adicione CPF, e-mail, telefone ou
   nascimento à resposta (há spec garantindo isso).
 - O site que consome esta API fica em `../ifkpass-web` (React + Vite).

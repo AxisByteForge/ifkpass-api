@@ -28,7 +28,9 @@ em `429`, que inclui `lastTokenTime` e `retryAfter`.
 | POST | `/api/v1/users/profile/photo` | usuário |
 | POST | `/api/v1/users/pay-card` | usuário |
 | GET | `/api/v1/admins/users/pending` | admin |
+| GET | `/api/v1/admins/users` | admin |
 | POST | `/api/v1/admins/approve` | admin |
+| POST | `/api/v1/admins/users/card-status` | admin |
 | POST | `/api/v1/mercado-pago/webhook` | pública (chamada pelo Mercado Pago) |
 | GET | `/api/v1/mercado-pago/return` | pública (retorno do checkout → site) |
 | GET | `/api/v1/cards/validate` | pública (QR Code da carteirinha) |
@@ -169,17 +171,27 @@ impresso no QR Code).
 Todos obrigatórios exceto `photoUrl`. `rank` é normalizado (aceita `"faixa preta"` → `"Preta"`);
 valor desconhecido vira `undefined`. `phone` é gravado só com dígitos.
 
-- `200` → `{ "message": "Created" }`
+- `200` → `{ "message": "Created", "status": "pending", "sentToReview": true }`
 - `400` validação · `401` token inválido · `404` usuário não encontrado
+
+Status depois de salvar:
+
+- `rejected` → volta para `pending` e grava `resubmittedAt` (o motivo da recusa anterior é
+  mantido para o admin ver).
+- `approved` → volta para `pending` **só** se mudou dado impresso na carteirinha:
+  `birthDate`, `cpf`, `dojo`, `rank`, `sensei` ou `photoUrl` (comparação ignora formatação).
+  Telefone e cidade não passam por nova análise.
+- `pending` e `revoked` → mantêm o status.
 
 ---
 
 ### POST `/api/v1/users/profile/photo` — *requer token*
 
 Devolve URL pré-assinada para upload direto no S3. Sem corpo.
-A chave é fixa por usuário: `users/<userId>/profile-photo.jpg`.
+A chave é nova a cada envio: `users/<userId>/profile-photo-<timestamp>.jpg` — a URL muda junto
+com a foto (sem cache antigo, e a troca é detectada como alteração de dado impresso).
 
-- `201` → `{ "photoUrl": "https://<bucket>.s3.amazonaws.com/users/<id>/profile-photo.jpg", "uploadUrl": "https://..." }`
+- `201` → `{ "photoUrl": "https://<bucket>.s3.amazonaws.com/users/<id>/profile-photo-<ts>.jpg", "uploadUrl": "https://..." }`
 - `401` token inválido
 
 O cliente faz `PUT` em `uploadUrl` com `Content-Type: image/jpeg`. A URL expira em 1 hora.
@@ -196,7 +208,7 @@ O cliente faz `PUT` em `uploadUrl` com `Content-Type: image/jpeg`. A URL expira 
 `create` e `generate-checkout` têm o mesmo efeito: geram a preferência de pagamento.
 
 - `200` → `{ "checkoutUrl": "https://...", "sandBoxUrl": "https://..." }`
-- `403` usuário `pending` ou `rejected` · `404` usuário não encontrado
+- `403` usuário `pending`, `rejected` ou `revoked` · `404` usuário não encontrado
 
 Para `complete-payment` (normalmente só o webhook usa):
 
@@ -227,13 +239,59 @@ Query: `limit` (1–100, padrão 50) e `offset` (padrão 0).
 ### POST `/api/v1/admins/approve` — *requer admin*
 
 ```json
-{ "userId": "uuid", "status": "approved" }
+{
+  "userId": "uuid",
+  "status": "rejected",
+  "rejectionCategory": "photo",
+  "rejectionNote": "Foto escura, envie outra de frente"
+}
 ```
 
-`status`: `approved` ou `rejected`.
+- `status`: `approved` ou `rejected`.
+- `rejectionCategory` (obrigatório na recusa): `photo`, `data_mismatch`, `rank_mismatch`,
+  `not_recognized` ou `other`.
+- `rejectionNote` (até 500 caracteres): opcional, **obrigatório** quando a categoria é `other`.
+  O praticante vê categoria e observação na tela (não há e-mail por enquanto).
 
-- `200` → `{ "message": "User approved successfully" }`
-- `400` validação · `403` token sem `isAdmin` · `404` usuário não encontrado
+Grava `reviewedBy` (id do admin, vindo do token) e `reviewedAt`. Aprovar limpa os campos de recusa.
+
+- `200` → `{ "message": "User approved successfully" }` / `"User rejected successfully"`
+- `400` validação ou motivo ausente · `403` token sem `isAdmin` · `404` usuário não encontrado
+- `409` usuário não está `pending` (já decidido) · `422` aprovação com perfil incompleto
+  (falta nascimento, CPF, dojo, graduação, Sensei ou foto)
+
+---
+
+### GET `/api/v1/admins/users` — *requer admin*
+
+Lista todos os praticantes, em ordem alfabética, com a validade calculada.
+
+Query: `status` (`pending` | `approved` | `rejected` | `revoked`, opcional), `search` (nome,
+e-mail ou `cardId`, até 100 caracteres), `limit` (1–100, padrão 20) e `offset` (padrão 0).
+
+- `200` → `{ "users": [{ ...perfil, "validity": { ... } }], "total": 47, "limit": 20, "offset": 0 }`
+- `400` query inválida · `401` token inválido · `403` token sem `isAdmin`
+
+---
+
+### POST `/api/v1/admins/users/card-status` — *requer admin*
+
+Cancela ou reativa a carteirinha (ex.: uso indevido em nome da federação).
+
+```json
+{ "userId": "uuid", "action": "revoke", "reason": "Uso indevido em evento não autorizado" }
+```
+
+- `revoke`: só para `approved`; `reason` obrigatório (10–500 caracteres). Status vira `revoked`,
+  a validade vira `reason: "revoked"` na hora (inclusive na validação pública) e o pagamento
+  não é mexido. O motivo fica em `rejectionNote` e o praticante o vê na tela.
+- `reinstate`: só para `revoked`; volta para `approved` e limpa o motivo.
+
+Os dois gravam `reviewedBy` e `reviewedAt`.
+
+- `200` → `{ "message": "Card cancelled", "status": "revoked" }`
+- `400` motivo curto/validação · `403` token sem `isAdmin` · `404` usuário não encontrado ·
+  `409` status atual não permite a ação
 
 ---
 

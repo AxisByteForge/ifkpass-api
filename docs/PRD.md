@@ -47,9 +47,22 @@ identifica sua carteirinha do ano.
 | --- | --- | --- |
 | `pending` | Cadastro aguardando revisão | Não pode pagar a anuidade (403); não consegue renovar token |
 | `approved` | Aprovado pelo administrador | Pode pagar e usar a carteirinha |
-| `rejected` | Recusado | Bloqueado para pagamento e renovação de token |
+| `rejected` | Recusado | Bloqueado para pagamento e renovação de token; vê o motivo e pode corrigir e reenviar |
+| `revoked` | Carteirinha cancelada pela federação | Carteirinha inválida (inclusive no QR Code); não pode pagar; vê o motivo |
 
-Todo usuário nasce `pending`. Só um administrador muda esse estado.
+Todo usuário nasce `pending`. A decisão é só do **admin da federação**:
+
+- **Aprovar** exige perfil completo (nascimento, CPF, dojo, graduação, Sensei e foto) e só vale
+  para cadastros `pending`.
+- **Recusar** exige um motivo (`photo`, `data_mismatch`, `rank_mismatch`, `not_recognized`,
+  `other`) e, para `other`, uma observação. O praticante vê motivo e observação na tela.
+- Fica registrado quem decidiu (`reviewedBy`) e quando (`reviewedAt`).
+- **Reenvio:** um recusado que salva o perfil volta para `pending` com `resubmittedAt`; o admin
+  vê "Reenviado após recusa" com o motivo anterior.
+- **Alteração após aprovação:** mudar dado impresso (nascimento, CPF, dojo, graduação, Sensei
+  ou foto) devolve o cadastro para `pending`; telefone e cidade não.
+- **Cancelamento:** o admin pode cancelar a carteirinha de um aprovado (motivo obrigatório,
+  mín. 10 caracteres) e reativá-la depois. O pagamento não é alterado.
 
 ### Autenticação
 
