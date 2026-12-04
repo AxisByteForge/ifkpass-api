@@ -4,7 +4,7 @@ import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import { z } from 'zod';
 
 const schema = z.object({
-  email: z.string().email()
+  email: z.string().trim().toLowerCase().email()
 });
 
 export const signinUser = async (

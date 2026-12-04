@@ -54,7 +54,11 @@ const verifyToken = (token: string): Either<Failure, JwtPayload> => {
     const publicKey = getPublicKey();
     const tokenPrefix = process.env.TOKEN_PREFIX as string;
 
-    const splitToken = token.split(tokenPrefix)[1] || token;
+    // trim: TOKEN_PREFIX pode vir com ou sem espaço ("Bearer" / "Bearer ")
+    const splitToken = (
+      (tokenPrefix && token.split(tokenPrefix)[1]) ||
+      token
+    ).trim();
 
     const decoded = jwt.verify(splitToken, publicKey, {
       algorithms: ['RS256']

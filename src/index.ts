@@ -16,14 +16,35 @@ import { sendPhoto } from './handlers/send-photo';
 
 import { signinUser } from './handlers/signin';
 import { refreshToken } from './handlers/refresh-token';
+import { listPendingUsers } from './handlers/list-pending-users';
+import { getMe } from './handlers/get-me';
+import { validateCard } from './handlers/validate-card';
+import { mercadoPagoReturn } from './handlers/mercado-pago-return';
+import { listUsers } from './handlers/list-users';
+import { setCardStatus } from './handlers/set-card-status';
+import { isDailyCleanupEvent, runDailyCleanup } from './handlers/daily-cleanup';
 
 export const handler = async (
   event: APIGatewayProxyEvent,
   context: Context
 ): Promise<APIGatewayProxyResult> => {
+  // Agendamento diário (EventBridge), não é requisição HTTP
+  if (isDailyCleanupEvent(event)) {
+    const summary = await runDailyCleanup();
+    return { statusCode: 200, body: JSON.stringify(summary) };
+  }
+
   const routes: any = {
+    GET: {
+      '/api/v1/admins/users/pending': listPendingUsers,
+      '/api/v1/admins/users': listUsers,
+      '/api/v1/users/me': getMe,
+      '/api/v1/cards/validate': validateCard,
+      '/api/v1/mercado-pago/return': mercadoPagoReturn
+    },
     POST: {
       '/api/v1/admins/approve': approveUser,
+      '/api/v1/admins/users/card-status': setCardStatus,
       '/api/v1/users/signup': createUser,
       '/api/v1/users/signin': signinUser,
       '/api/v1/users/profile': createProfile,
@@ -36,7 +57,22 @@ export const handler = async (
   };
 
   try {
-    const handlerFn = routes[event.httpMethod]?.[event.path];
+    // HTTP API com stage nomeado entrega o path com o prefixo do stage
+    // (/ifkpass-api/api/v1/...); a tabela de rotas não tem esse prefixo.
+    const stage = event.requestContext?.stage;
+    const stagePrefix = stage && stage !== '$default' ? `/${stage}` : '';
+    const path =
+      stagePrefix && event.path.startsWith(`${stagePrefix}/`)
+        ? event.path.slice(stagePrefix.length)
+        : event.path;
+
+    // Preflight CORS: a rota catch-all $default encaminha o OPTIONS para cá.
+    // O API Gateway injeta os headers CORS; basta responder 2xx.
+    if (event.httpMethod === 'OPTIONS') {
+      return { statusCode: 204, body: '' };
+    }
+
+    const handlerFn = routes[event.httpMethod]?.[path];
 
     if (handlerFn) {
       const task = handlerFn(event);

@@ -15,6 +15,12 @@ export interface UserDbData {
   sensei?: string;
   photoUrl?: string;
   cardId?: string;
+  // Review — null limpa o campo no updateUser
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  rejectionCategory?: string | null;
+  rejectionNote?: string | null;
+  resubmittedAt?: string | null;
   paymentDetails?: {
     alreadyPaid: boolean;
     status: string;
@@ -26,6 +32,8 @@ export interface UserDbData {
     beltCategory?: string;
     rank?: string;
     cardId?: string;
+    paidAt?: string;
+    validUntil?: string;
     updatedAt: string;
   };
 }

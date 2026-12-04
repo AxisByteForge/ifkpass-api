@@ -1,5 +1,6 @@
 import {
   findUserById,
+  findUsersByCpf,
   updateUser
 } from '@/infra/database/repository/user/user-db.service';
 import {
@@ -13,6 +14,7 @@ import {
   CreateProfileUseCaseResponse
 } from './create-profile.service.interface';
 import { left, right } from '@/shared/types/either';
+import { changedSensitiveFields } from '@/shared/utils/review';
 
 export const createProfile = async (
   input: CreateProfileServiceRequest
@@ -26,8 +28,21 @@ export const createProfile = async (
     });
   }
 
+  // Um CPF = uma pessoa = uma carteirinha. Bloqueia o mesmo CPF em outra
+  // conta (ex.: a pessoa se cadastrou de novo com outro e-mail).
+  const cpf = input.body.cpf.replace(/\D/g, '');
+  const sameCpf = await findUsersByCpf(cpf);
+  if (sameCpf.some((other) => other.id !== user.id)) {
+    return left({
+      reason: 'CPF already registered to another account',
+      statusCode: 409
+    });
+  }
+
   const normalizedRank = normalizeRank(input.body.rank);
-  const cardId = generateCardId();
+  // Keep the existing cardId: it is printed on the card's QR code, so changing
+  // it on every profile update would invalidate cards already issued.
+  const cardId = user.cardId || generateCardId();
   const now = new Date().toISOString();
 
   // Prepare payment details update
@@ -45,10 +60,25 @@ export const createProfile = async (
     updatedAt: now
   };
 
+  // Status após salvar:
+  // - recusado → volta para análise (reenvio após correção)
+  // - aprovado → volta para análise só se mudou dado impresso na carteirinha
+  // - pendente → continua pendente
+  const changed = changedSensitiveFields(user, {
+    ...input.body,
+    rank: normalizedRank ?? input.body.rank
+  });
+  const resubmitted = user.status === 'rejected';
+  const backToReview =
+    resubmitted || (user.status === 'approved' && changed.length > 0);
+  const status = backToReview ? 'pending' : user.status;
+
   await updateUser(input.id, {
+    ...(backToReview && { status: 'pending' }),
+    ...(resubmitted && { resubmittedAt: now }),
     birthDate: input.body.birthDate,
     city: input.body.city,
-    cpf: input.body.cpf,
+    cpf,
     dojo: input.body.dojo,
     rank: normalizedRank,
     sensei: input.body.sensei,
@@ -59,6 +89,8 @@ export const createProfile = async (
   });
 
   return right({
-    message: 'Created'
+    message: 'Created',
+    status,
+    sentToReview: backToReview
   });
 };

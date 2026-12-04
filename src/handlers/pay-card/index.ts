@@ -4,6 +4,7 @@ import { RequestHeaders } from '@/shared/types/headers.type';
 import { payCard as payCardService } from '@/services/pay-card/pay-card.service';
 import { verifyToken } from '@/infra/jwt/jwt.service';
 import { mapZodErrorToFailure } from '@/shared/utils/map-error-to-failure';
+import { buildCheckoutReturnUrl } from '@/shared/utils/buildPaymentReturnRedirect';
 
 const schema = z.object({
   action: z.enum(['create', 'generate-checkout', 'complete-payment']),
@@ -16,7 +17,9 @@ const payCard = async (
 ): Promise<APIGatewayProxyResult> => {
   try {
     const headers = event.headers as Partial<RequestHeaders>;
-    const tokenResult = verifyToken(headers.Authorization ?? '');
+    const tokenResult = verifyToken(
+      headers.Authorization ?? headers.authorization ?? ''
+    );
 
     if (tokenResult.isLeft()) {
       const { reason, statusCode } = tokenResult.value;
@@ -33,7 +36,11 @@ const payCard = async (
       userId: token.id,
       action: body.action,
       paymentStatus: body.paymentStatus,
-      paymentId: body.paymentId
+      paymentId: body.paymentId,
+      checkoutReturnUrl: buildCheckoutReturnUrl(
+        event.requestContext?.domainName,
+        event.requestContext?.stage
+      )
     });
 
     if (result.isLeft()) {

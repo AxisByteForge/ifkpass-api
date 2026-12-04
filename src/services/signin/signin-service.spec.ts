@@ -147,6 +147,31 @@ describe('Signin Service', () => {
     });
   });
 
+  describe('Email Delivery Failure', () => {
+    it('keeps the code and succeeds when the email provider rejects', async () => {
+      vi.mocked(findAdminByEmail).mockResolvedValue(null);
+      vi.mocked(findUserByEmail).mockResolvedValue(mockUser);
+      vi.mocked(countRecentTokens).mockResolvedValue(0);
+      vi.mocked(invalidateLoginCodes).mockResolvedValue();
+      vi.mocked(createAuthToken).mockResolvedValue({} as any);
+      vi.mocked(sendVerificationCode).mockRejectedValue(
+        new Error('Send mail error: testing emails only to owner')
+      );
+      const consoleSpy = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+
+      const result = await signinUserService({ email: 'user@example.com' });
+
+      expect(result.isRight()).toBe(true);
+      expect(createAuthToken).toHaveBeenCalledWith(
+        expect.objectContaining({ token: '123456' })
+      );
+      expect(JSON.stringify(consoleSpy.mock.calls)).not.toContain('123456');
+      consoleSpy.mockRestore();
+    });
+  });
+
   describe('Token Generation', () => {
     it('should generate and send unique verification code', async () => {
       vi.mocked(findAdminByEmail).mockResolvedValue(null);

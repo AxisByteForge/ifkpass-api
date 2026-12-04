@@ -5,14 +5,14 @@ import {
   updateUser
 } from '@/infra/database/repository/user/user-db.service';
 import { createCheckoutPreference } from '@/infra/mercado-pago/mercado-pago.service';
-import { isDiscountAvailable } from '@/shared/utils/isDiscountAvailabre';
+import { isDiscountAvailable } from '@/shared/utils/isDiscountAvailable';
 
 vi.mock('@/shared/lib/db', () => ({
   db: {}
 }));
 vi.mock('@/infra/database/repository/user/user-db.service');
 vi.mock('@/infra/mercado-pago/mercado-pago.service');
-vi.mock('@/shared/utils/isDiscountAvailabre');
+vi.mock('@/shared/utils/isDiscountAvailable');
 
 describe('PayCard Service', () => {
   beforeEach(() => {
@@ -59,6 +59,53 @@ describe('PayCard Service', () => {
       expect(result.isLeft()).toBe(true);
       if (result.isLeft()) {
         expect(result.value.reason).toContain('rejected');
+        expect(result.value.statusCode).toBe(403);
+      }
+    });
+
+    it('should return error when the card was cancelled (revoked)', async () => {
+      vi.mocked(findUserById).mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'John',
+        lastName: 'Doe',
+        status: 'revoked',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+
+      const result = await payCard({ userId: 'user-123', action: 'create' });
+
+      expect(result.isLeft()).toBe(true);
+      if (result.isLeft()) {
+        expect(result.value.reason).toContain('cancelled');
+        expect(result.value.statusCode).toBe(403);
+      }
+    });
+
+    it('should return error when user is pending', async () => {
+      const mockUser = {
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'John',
+        lastName: 'Doe',
+        cpf: '12345678900',
+        phone: '11999999999',
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      vi.mocked(findUserById).mockResolvedValue(mockUser);
+
+      const result = await payCard({
+        userId: 'user-123',
+        action: 'create'
+      });
+
+      expect(result.isLeft()).toBe(true);
+      if (result.isLeft()) {
+        expect(result.value.reason).toContain('pending approval');
         expect(result.value.statusCode).toBe(403);
       }
     });
@@ -263,8 +310,7 @@ describe('PayCard Service', () => {
             rank: 'Não informado',
             beltCategory: 'colored',
             cardId: 'CARD-123'
-          }),
-          idempotencyKey: 'CARD-123'
+          })
         })
       );
     });
@@ -318,7 +364,7 @@ describe('PayCard Service', () => {
       );
     });
 
-    it('should use cardId as idempotencyKey when present', async () => {
+    it('should not pin the preference to the cardId (no idempotencyKey)', async () => {
       const mockUser = {
         id: 'user-123',
         email: 'user@example.com',
@@ -353,13 +399,15 @@ describe('PayCard Service', () => {
         expect.objectContaining({
           metadata: expect.objectContaining({
             cardId: 'UNIQUE-CARD-ID'
-          }),
-          idempotencyKey: 'UNIQUE-CARD-ID'
+          })
         })
       );
+      expect(
+        vi.mocked(createCheckoutPreference).mock.calls[0][0].idempotencyKey
+      ).toBeUndefined();
     });
 
-    it('should use undefined as idempotencyKey when cardId is not present', async () => {
+    it('should pass the checkout return url as backUrl', async () => {
       const mockUser = {
         id: 'user-123',
         email: 'user@example.com',
@@ -387,7 +435,9 @@ describe('PayCard Service', () => {
 
       await payCard({
         userId: 'user-123',
-        action: 'create'
+        action: 'create',
+        checkoutReturnUrl:
+          'https://api.example.com/ifkpass-api/api/v1/mercado-pago/return'
       });
 
       expect(createCheckoutPreference).toHaveBeenCalledWith(
@@ -395,7 +445,8 @@ describe('PayCard Service', () => {
           metadata: expect.objectContaining({
             cardId: 'Não informado'
           }),
-          idempotencyKey: undefined
+          backUrl:
+            'https://api.example.com/ifkpass-api/api/v1/mercado-pago/return'
         })
       );
     });
@@ -500,6 +551,87 @@ describe('PayCard Service', () => {
             currency: 'BRL',
             preferenceId: 'pref-123',
             discountApplied: false
+          })
+        })
+      );
+    });
+
+    it('should record paidAt and a 12-month validUntil when approved', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-03T15:00:00.000Z'));
+
+      vi.mocked(findUserById).mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'John',
+        lastName: 'Doe',
+        status: 'approved',
+        rank: 'Verde',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        paymentDetails: {
+          status: 'pending',
+          alreadyPaid: false,
+          updatedAt: new Date().toISOString()
+        }
+      });
+      vi.mocked(updateUser).mockResolvedValue();
+
+      await payCard({
+        userId: 'user-123',
+        action: 'complete-payment',
+        paymentStatus: 'approved',
+        paymentId: 'payment-123'
+      });
+
+      vi.useRealTimers();
+
+      expect(updateUser).toHaveBeenCalledWith(
+        'user-123',
+        expect.objectContaining({
+          paymentDetails: expect.objectContaining({
+            paidAt: '2026-12-03T15:00:00.000Z',
+            validUntil: '2027-12-03T15:00:00.000Z'
+          })
+        })
+      );
+    });
+
+    it('should keep previous paidAt/validUntil when generating a new checkout', async () => {
+      vi.mocked(findUserById).mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'John',
+        lastName: 'Doe',
+        status: 'approved',
+        rank: 'Verde',
+        cardId: 'CARD-123',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        paymentDetails: {
+          status: 'approved',
+          alreadyPaid: true,
+          paidAt: '2026-01-10T00:00:00.000Z',
+          validUntil: '2027-01-10T00:00:00.000Z',
+          updatedAt: new Date().toISOString()
+        }
+      });
+      vi.mocked(createCheckoutPreference).mockResolvedValue({
+        id: 'pref-1',
+        initPoint: 'https://mercadopago.com/checkout',
+        sandboxInitPoint: 'https://mercadopago.com/sandbox'
+      });
+      vi.mocked(updateUser).mockResolvedValue();
+
+      await payCard({ userId: 'user-123', action: 'generate-checkout' });
+
+      expect(updateUser).toHaveBeenCalledWith(
+        'user-123',
+        expect.objectContaining({
+          paymentDetails: expect.objectContaining({
+            alreadyPaid: true,
+            paidAt: '2026-01-10T00:00:00.000Z',
+            validUntil: '2027-01-10T00:00:00.000Z'
           })
         })
       );

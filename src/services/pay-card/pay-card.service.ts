@@ -8,8 +8,9 @@ import {
 } from './pay-card.service.interface';
 import { createCheckoutPreference } from '@/infra/mercado-pago/mercado-pago.service';
 import { left, right } from '@/shared/types/either';
-import { isDiscountAvailable } from '@/shared/utils/isDiscountAvailabre';
+import { isDiscountAvailable } from '@/shared/utils/isDiscountAvailable';
 import { CURRENCY } from '@/shared/utils/consts';
+import { computeValidUntil } from '@/shared/utils/getCardValidity';
 
 const computeAmount = (rank: string | undefined, now: Date): number => {
   const discount = isDiscountAvailable(now);
@@ -38,6 +39,14 @@ export const payCard = async (
     });
   }
 
+  if (user.status === 'pending') {
+    return left({
+      reason:
+        'User application is still pending approval. Please wait for administrator review.',
+      statusCode: 403
+    });
+  }
+
   if (user.status === 'rejected') {
     return left({
       reason: 'User application was rejected. Please contact administration.',
@@ -45,8 +54,16 @@ export const payCard = async (
     });
   }
 
+  if (user.status === 'revoked') {
+    return left({
+      reason:
+        'Card was cancelled by the federation. Please contact administration.',
+      statusCode: 403
+    });
+  }
+
   const beltCategory = getBeltCategory(user.rank || undefined);
-  const currentPaymentDetails = user.paymentDetails as any;
+  const currentPaymentDetails = user.paymentDetails;
 
   if (input.action === 'complete-payment') {
     if (!input.paymentStatus) {
@@ -66,11 +83,18 @@ export const payCard = async (
       });
     }
 
+    const approved = input.paymentStatus === 'approved';
+    const paidAt = approved ? new Date() : undefined;
+
     await updateUser(input.userId, {
       paymentDetails: {
-        alreadyPaid: input.paymentStatus === 'approved',
+        alreadyPaid: approved,
         status: input.paymentStatus,
         paymentId: input.paymentId,
+        paidAt: paidAt?.toISOString() ?? currentPaymentDetails?.paidAt,
+        validUntil: paidAt
+          ? computeValidUntil(paidAt)
+          : currentPaymentDetails?.validUntil,
         rank: user.rank,
         beltCategory,
         cardId: currentPaymentDetails?.cardId ?? user.cardId ?? '',
@@ -110,12 +134,17 @@ export const payCard = async (
       beltCategory,
       cardId: user.cardId ?? 'Não informado'
     },
-    idempotencyKey: user.cardId || undefined
+    // Sem idempotencyKey fixa (era o cardId): o Mercado Pago devolveria a
+    // primeira preferência criada, com valor e back_urls antigos. Preferência
+    // duplicada é só um link a mais — não gera cobrança.
+    backUrl: input.checkoutReturnUrl
   });
 
   await updateUser(input.userId, {
     paymentDetails: {
       alreadyPaid: currentPaymentDetails?.alreadyPaid ?? false,
+      paidAt: currentPaymentDetails?.paidAt,
+      validUntil: currentPaymentDetails?.validUntil,
       status: 'pending',
       preferenceId: preference.id,
       amount,

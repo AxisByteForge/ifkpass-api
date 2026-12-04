@@ -9,6 +9,8 @@ export interface AuthTokensData {
   createdAt: Date;
 }
 
+export type TokenOwner = { userId: string } | { adminId: string };
+
 export type CreateAuthTokenParams = {
   userId?: string | null;
   adminId?: string | null;

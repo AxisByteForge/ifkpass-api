@@ -1,5 +1,10 @@
 # Migração de Serverless Framework para AWS CDK
 
+> **Documento histórico.** Registra a migração do Serverless Framework para o AWS CDK.
+> A estrutura descrita abaixo (`bin/`, `lib/`) foi posteriormente consolidada em `iac/`
+> (`iac/app.ts` e `iac/stacks/ifkpass-api-stack.ts`), e alguns scripts npm mudaram de nome.
+> Para o estado atual da infraestrutura, veja [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
 ## 📋 Visão Geral
 
 Este projeto foi migrado do Serverless Framework para AWS CDK. Esta documentação explica a nova estrutura e como usar o CDK.
