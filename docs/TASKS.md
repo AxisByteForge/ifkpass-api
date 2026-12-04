@@ -84,12 +84,13 @@ cada container quente segura conexões e o Postgres satura. Avaliar RDS Proxy, P
 - [ ] Alarme no CloudWatch para taxa de 5xx e falha do webhook.
 - [x] CORS no API Gateway (`corsPreflight` no `HttpApi`, origens em `WEB_ORIGIN`).
 - [x] **CORS no bucket S3 de fotos** (fora do CDK, aplicado à mão com `put-bucket-cors`):
-      `PUT`/`GET`/`HEAD`, hoje **só para `http://localhost:5173`**. Ao publicar o site,
-      acrescentar o domínio real em `AllowedOrigins` (a regra substitui a anterior inteira).
+      `PUT`/`GET`/`HEAD` para o site publicado (`https://d3lc0odjrz2x9f.cloudfront.net`) e
+      `http://localhost:5173`. Com domínio próprio, acrescentar em `AllowedOrigins`
+      (a regra substitui a anterior inteira).
 - [x] Leitura das fotos: o bucket já tem policy de leitura pública (`s3:GetObject` em `/*`).
 - [ ] Bucket de fotos fora do CDK (CORS e policy configurados à mão): trazer para o stack.
-- [ ] Definir `WEB_ORIGIN` e `WEB_APP_URL` no `.env` antes do próximo `cdk deploy`
-      (sem `WEB_ORIGIN` o CORS libera só `http://localhost:5173`).
+- [x] `WEB_ORIGIN` (site publicado + localhost) e `WEB_APP_URL` (site publicado) no `.env`.
+      Ao ter domínio próprio: trocar os dois, CORS do bucket e redeploy da API.
 
 ### 🟡 Produto
 
