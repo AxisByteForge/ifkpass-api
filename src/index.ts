@@ -58,7 +58,7 @@ export const handler = async (
 
   try {
     // HTTP API com stage nomeado entrega o path com o prefixo do stage
-    // (/ifkpass-api/api/v1/...); a tabela de rotas não tem esse prefixo.
+    // (/kentouryukaipass-api/api/v1/...); a tabela de rotas não tem esse prefixo.
     const stage = event.requestContext?.stage;
     const stagePrefix = stage && stage !== '$default' ? `/${stage}` : '';
     const path =

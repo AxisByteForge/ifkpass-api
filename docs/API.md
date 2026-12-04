@@ -1,7 +1,7 @@
 # Referência da API
 
-Base URL: `https://<api-id>.execute-api.<region>.amazonaws.com/ifkpass-api`
-(o stage é `ifkpass-api`; a URL exata sai no output `ifkpass-api-ApiGatewayUrl` do CDK).
+Base URL: `https://<api-id>.execute-api.<region>.amazonaws.com/kentouryukaipass-api`
+(o stage é `kentouryukaipass-api`; a URL exata sai no output `kentouryukaipass-api-ApiGatewayUrl` do CDK).
 
 Todas as requisições e respostas são JSON. Envie `Content-Type: application/json`.
 Rotas autenticadas exigem `Authorization: <TOKEN_PREFIX><accessToken>` — o prefixo é configurável

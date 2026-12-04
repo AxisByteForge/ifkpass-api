@@ -1,8 +1,8 @@
 <div align="center">
 
-# IFK Pass — API
+# Kentouryukai Pass — API
 
-**Carteirinha digital de praticantes de karatê do IFK.**
+**Carteirinha digital dos praticantes de karatê da Kentouryukai.**
 
 API serverless em TypeScript que cobre cadastro, login sem senha, perfil do praticante,
 aprovação por administradores e pagamento da anuidade.
@@ -45,8 +45,8 @@ Regras completas de produto em [`docs/PRD.md`](docs/PRD.md).
 Pré-requisitos: Node.js ≥ 24, npm ≥ 11 e Docker.
 
 ```bash
-git clone git@github.com:AxisByteForge/ifkpass-api.git
-cd ifkpass-api
+git clone git@github.com:AxisByteForge/kentouryukaipass-api.git
+cd kentouryukaipass-api
 npm install
 
 cp .env.example .env        # preencha os valores (o arquivo explica cada um)
@@ -125,7 +125,7 @@ npm run cdk:deploy    # build:prod + deploy
 ```
 
 Credenciais AWS configuradas e `.env` preenchido são pré-requisito — as variáveis são repassadas
-à Lambda por `iac/stacks/ifkpass-api-stack.ts`. Não há pipeline automatizado ainda.
+à Lambda por `iac/stacks/kentouryukaipass-api-stack.ts`. Não há pipeline automatizado ainda.
 
 ## Documentação
 
@@ -151,5 +151,5 @@ Branch de trabalho é `develop`; PRs vão de `develop` para `main`. Commits em
 ---
 
 <div align="center">
-Feito com 🥋 pelo time IFK Pass
+Feito com 🥋 pelo time Kentouryukai Pass
 </div>

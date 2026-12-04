@@ -4,17 +4,17 @@
 
 ## Visão geral
 
-O IFK Pass é um **monólito serverless**: uma única função Lambda recebe todo o tráfego de um
+O Kentouryukai Pass é um **monólito serverless**: uma única função Lambda recebe todo o tráfego de um
 API Gateway configurado em modo proxy, e roteia internamente por método + path.
 
 ```
 Cliente (app/web)
       │  HTTPS
       ▼
-API Gateway  (HttpApi, rota $default, stage "ifkpass-api")
+API Gateway  (HttpApi, rota $default, stage "kentouryukaipass-api")
       │
       ▼
-Lambda "ifkpass-api"  (Node.js 24, 1024 MB, handler index.handler)
+Lambda "kentouryukaipass-api"  (Node.js 24, 1024 MB, handler index.handler)
       │
       ├── src/index.ts ........ tabela de rotas + timeout guard + log
       │
@@ -168,16 +168,16 @@ Mercado Pago → POST /api/v1/mercado-pago/webhook
 
 ## Infraestrutura (CDK)
 
-`iac/app.ts` instancia `IfkpassApiStack` com conta/região de `CDK_DEFAULT_*`.
-O stack (`iac/stacks/ifkpass-api-stack.ts`) cria:
+`iac/app.ts` instancia `KentouryukaipassApiStack` com conta/região de `CDK_DEFAULT_*`.
+O stack (`iac/stacks/kentouryukaipass-api-stack.ts`) cria:
 
-- **IAM Role** `ifkpass-api-role` com `AWSLambdaBasicExecutionRole` mais uma policy inline ampla.
-- **LogGroup** `/aws/lambda/ifkpass-api`, retenção de 1 semana, destruído com o stack.
-- **Lambda** `ifkpass-api`: Node 24, x86_64, 1024 MB, timeout 900s, `retryAttempts: 0`,
+- **IAM Role** `kentouryukaipass-api-role` com `AWSLambdaBasicExecutionRole` mais uma policy inline ampla.
+- **LogGroup** `/aws/lambda/kentouryukaipass-api`, retenção de 1 semana, destruído com o stack.
+- **Lambda** `kentouryukaipass-api`: Node 24, x86_64, 1024 MB, timeout 900s, `retryAttempts: 0`,
   código lido de `dist/` (por isso `cdk:deploy` roda `build:prod` antes).
 - **API Gateway** `HttpApi` com integração Lambda proxy em rota catch-all (`$default`),
   `payloadFormatVersion: VERSION_1_0` (mesmo formato de evento que a REST API antiga — nenhum
-  handler precisou mudar), stage nomeado `ifkpass-api` com `autoDeploy: true`.
+  handler precisou mudar), stage nomeado `kentouryukaipass-api` com `autoDeploy: true`.
 - Outputs: nome e ARN da função, ARN da role e URL do API Gateway.
 
 O bundle `tsup` embute todas as dependências (`noExternal: [/.*/]`) exceto `@aws-sdk/*`, que já

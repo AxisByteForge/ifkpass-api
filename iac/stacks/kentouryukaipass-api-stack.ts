@@ -10,17 +10,24 @@ import { Construct } from 'constructs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const SERVICE_NAME = 'ifkpass-api';
+const SERVICE_NAME = 'kentouryukaipass-api';
 const REGION = 'us-east-1';
 
-export class IfkpassApiStack extends cdk.Stack {
+export class KentouryukaipassApiStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
 
-    // IAM Role para a Lambda
+    const photoBucketName = process.env.PROFILE_BUCKET_NAME;
+    if (!photoBucketName) {
+      throw new Error('PROFILE_BUCKET_NAME vazio no .env');
+    }
+
+    // IAM Role para a Lambda. Logs vêm da AWSLambdaBasicExecutionRole; fora
+    // isso, só o bucket de fotos e só o que o código usa (s3.service.ts):
+    // PutObject (URL pré-assinada), ListBucket e DeleteObject (limpeza diária).
     const lambdaRole = new iam.Role(this, 'ProxyLambdaRole', {
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-      description: 'Lambda execution role for IFKPass Proxy',
+      description: 'Lambda execution role for Kentouryukai Pass API',
       roleName: `${SERVICE_NAME}-role`,
       managedPolicies: [
         iam.ManagedPolicy.fromAwsManagedPolicyName(
@@ -31,21 +38,14 @@ export class IfkpassApiStack extends cdk.Stack {
 
     lambdaRole.addToPolicy(
       new iam.PolicyStatement({
-        effect: iam.Effect.ALLOW,
-        actions: [
-          'stepfunctions:*',
-          'logs:*',
-          's3:*',
-          'rekognition:*',
-          'bedrock:*',
-          'dynamodb:*',
-          'textract:*',
-          'sqs:*',
-          'events:*',
-          'states:*',
-          'cognito-idp:*'
-        ],
-        resources: ['*']
+        actions: ['s3:PutObject', 's3:DeleteObject'],
+        resources: [`arn:aws:s3:::${photoBucketName}/*`]
+      })
+    );
+    lambdaRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:ListBucket'],
+        resources: [`arn:aws:s3:::${photoBucketName}`]
       })
     );
 
@@ -109,7 +109,7 @@ export class IfkpassApiStack extends cdk.Stack {
       logGroup,
       role: lambdaRole,
       environment,
-      description: 'IFKPass Proxy Function',
+      description: 'Kentouryukai Pass API (proxy)',
       retryAttempts: 0,
       architecture: lambda.Architecture.X86_64
     });
@@ -120,7 +120,7 @@ export class IfkpassApiStack extends cdk.Stack {
     new events.Rule(this, 'DailyCleanupRule', {
       ruleName: `${SERVICE_NAME}-daily-cleanup`,
       description:
-        'Limpeza diária do IFK Pass (tokens, contas abandonadas, fotos)',
+        'Limpeza diária do Kentouryukai Pass (tokens, contas abandonadas, fotos)',
       schedule: events.Schedule.cron({ minute: '0', hour: '6' }),
       targets: [
         new targets.LambdaFunction(proxyFunction, {
@@ -135,7 +135,7 @@ export class IfkpassApiStack extends cdk.Stack {
     // $1,00/milhão de requisições em vez de $3,50/milhão da REST API.
     // payloadFormatVersion 1.0 mantém o evento no mesmo formato que os
     // handlers já esperam (event.httpMethod, event.path) — zero mudança de código.
-    // CORS para o site mobile-first (ifkpass-web). WEB_ORIGIN aceita várias
+    // CORS para o site mobile-first (kentouryukaipass-web). WEB_ORIGIN aceita várias
     // origens separadas por vírgula; o API Gateway responde o preflight
     // OPTIONS sozinho e injeta os headers CORS nas respostas da Lambda.
     const webOrigins = (process.env.WEB_ORIGIN || 'http://localhost:5173')
@@ -166,8 +166,8 @@ export class IfkpassApiStack extends cdk.Stack {
       )
     });
 
-    // Stage nomeado (em vez do $default implícito) para manter a mesma URL
-    // base que a REST API expunha (.../ifkpass-api/...).
+    // Stage nomeado (em vez do $default implícito): a URL base fica
+    // .../kentouryukaipass-api/... O código remove esse prefixo (src/index.ts).
     const stage = new apigatewayv2.HttpStage(this, 'ProxyApiStage', {
       httpApi: api,
       stageName: SERVICE_NAME,
