@@ -124,7 +124,9 @@ Guia completo com exemplo de handler novo: `docs/CONVENTIONS.md`.
 `JWT_REFRESH_TOKEN_EXPIRATION`, `TOKEN_PREFIX`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`,
 `PROFILE_BUCKET_NAME`, `REGION`, `ACCOUNT_ID`, `MERCADO_PAGO_ACCESS_TOKEN`,
 `MERCADO_PAGO_PUBLIC_KEY`, `MERCADO_PAGO_WEBHOOK_URL`, `MERCADO_PAGO_WEBHOOK_SECRET`,
-`WEB_APP_URL` (retorno do checkout). `WEB_ORIGIN` é lida só pelo CDK (origens do CORS).
+`WEB_APP_URL` (retorno do checkout), `PRICE_COLORED`, `PRICE_COLORED_DISCOUNT`, `PRICE_BLACK`,
+`PRICE_BLACK_DISCOUNT` e `DISCOUNT_DEADLINE` (anuidade e prazo do desconto, `MM-DD`; vazias usam os
+padrões de `src/shared/lib/config/pricing.ts`). `WEB_ORIGIN` é lida só pelo CDK (origens do CORS).
 
 A lista é repassada à Lambda em `iac/stacks/ifkpass-api-stack.ts`. **Variável nova precisa ser
 adicionada lá também**, senão existe local e some em produção.

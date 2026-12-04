@@ -8,19 +8,21 @@ import {
 } from './pay-card.service.interface';
 import { createCheckoutPreference } from '@/infra/mercado-pago/mercado-pago.service';
 import { left, right } from '@/shared/types/either';
+import { getPricing } from '@/shared/lib/config/pricing';
 import { isDiscountAvailable } from '@/shared/utils/isDiscountAvailable';
 import { CURRENCY } from '@/shared/utils/consts';
 import { computeValidUntil } from '@/shared/utils/getCardValidity';
 
+// Valores vêm das variáveis de ambiente (ver src/shared/lib/config/pricing.ts)
 const computeAmount = (rank: string | undefined, now: Date): number => {
   const discount = isDiscountAvailable(now);
-  const blackBelt = rank === 'Preta';
+  const prices = getPricing();
 
-  if (blackBelt) {
-    return discount ? 85 : 105;
+  if (rank === 'Preta') {
+    return discount ? prices.blackDiscount : prices.black;
   }
 
-  return discount ? 55 : 85;
+  return discount ? prices.coloredDiscount : prices.colored;
 };
 
 const getBeltCategory = (rank?: string): string => {

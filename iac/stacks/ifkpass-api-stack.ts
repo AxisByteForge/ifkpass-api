@@ -83,6 +83,13 @@ export class IfkpassApiStack extends cdk.Stack {
       MERCADO_PAGO_WEBHOOK_URL: process.env.MERCADO_PAGO_WEBHOOK_URL || '',
       MERCADO_PAGO_WEBHOOK_SECRET:
         process.env.MERCADO_PAGO_WEBHOOK_SECRET || '',
+      // Anuidade (R$) e prazo do desconto (MM-DD). Vazio = valor padrão do
+      // código. Ver src/shared/lib/config/pricing.ts
+      PRICE_COLORED: process.env.PRICE_COLORED || '',
+      PRICE_COLORED_DISCOUNT: process.env.PRICE_COLORED_DISCOUNT || '',
+      PRICE_BLACK: process.env.PRICE_BLACK || '',
+      PRICE_BLACK_DISCOUNT: process.env.PRICE_BLACK_DISCOUNT || '',
+      DISCOUNT_DEADLINE: process.env.DISCOUNT_DEADLINE || '',
       // Site (retorno do checkout do Mercado Pago)
       WEB_APP_URL: process.env.WEB_APP_URL || '',
       // TEMPORÁRIO (fase de testes): códigos de login fixos (praticante e
