@@ -27,7 +27,9 @@ export const createProfile = async (
   }
 
   const normalizedRank = normalizeRank(input.body.rank);
-  const cardId = generateCardId();
+  // Keep the existing cardId: it is printed on the card's QR code, so changing
+  // it on every profile update would invalidate cards already issued.
+  const cardId = user.cardId || generateCardId();
   const now = new Date().toISOString();
 
   // Prepare payment details update

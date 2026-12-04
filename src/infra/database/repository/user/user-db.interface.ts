@@ -26,6 +26,8 @@ export interface UserDbData {
     beltCategory?: string;
     rank?: string;
     cardId?: string;
+    paidAt?: string;
+    validUntil?: string;
     updatedAt: string;
   };
 }

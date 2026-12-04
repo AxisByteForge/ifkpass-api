@@ -47,6 +47,20 @@ export const findUserById = async (Id: string): Promise<UserDbData | null> => {
   return userDbData(user[0]);
 };
 
+export const findUserByCardId = async (
+  cardId: string
+): Promise<UserDbData | null> => {
+  const user = await db
+    .select()
+    .from(users)
+    .where(eq(users.cardId, cardId))
+    .limit(1);
+
+  if (!user || user.length === 0) return null;
+
+  return userDbData(user[0]);
+};
+
 export const createUserInDb = async (
   data: Partial<UserDbData>
 ): Promise<void> => {

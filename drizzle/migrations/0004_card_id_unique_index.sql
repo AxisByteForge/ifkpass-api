@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "users_card_id_idx" ON "users" USING btree ("card_id");

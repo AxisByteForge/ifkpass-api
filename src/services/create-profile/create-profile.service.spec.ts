@@ -226,6 +226,40 @@ describe('CreateProfile Service', () => {
     });
   });
 
+  describe('Card ID Stability', () => {
+    it('should keep the existing card ID when updating the profile', async () => {
+      vi.mocked(findUserById).mockResolvedValue({
+        ...mockUser,
+        cardId: 'KTY-2026-existing'
+      });
+      vi.mocked(updateUser).mockResolvedValue();
+
+      await createProfile({
+        id: 'user-123',
+        body: {
+          birthDate: '1990-01-01',
+          city: 'São Paulo',
+          cpf: '12345678900',
+          dojo: 'Dojo São Paulo',
+          rank: 'amarela',
+          sensei: 'Sensei Name',
+          phone: '11999999999'
+        }
+      });
+
+      expect(generateCardId).not.toHaveBeenCalled();
+      expect(updateUser).toHaveBeenCalledWith(
+        'user-123',
+        expect.objectContaining({
+          cardId: 'KTY-2026-existing',
+          paymentDetails: expect.objectContaining({
+            cardId: 'KTY-2026-existing'
+          })
+        })
+      );
+    });
+  });
+
   describe('Phone Normalization', () => {
     it('should normalize phone number removing non-digits', async () => {
       vi.mocked(findUserById).mockResolvedValue(mockUser);

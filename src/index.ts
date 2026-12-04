@@ -17,6 +17,8 @@ import { sendPhoto } from './handlers/send-photo';
 import { signinUser } from './handlers/signin';
 import { refreshToken } from './handlers/refresh-token';
 import { listPendingUsers } from './handlers/list-pending-users';
+import { getMe } from './handlers/get-me';
+import { validateCard } from './handlers/validate-card';
 
 export const handler = async (
   event: APIGatewayProxyEvent,
@@ -24,7 +26,9 @@ export const handler = async (
 ): Promise<APIGatewayProxyResult> => {
   const routes: any = {
     GET: {
-      '/api/v1/admins/users/pending': listPendingUsers
+      '/api/v1/admins/users/pending': listPendingUsers,
+      '/api/v1/users/me': getMe,
+      '/api/v1/cards/validate': validateCard
     },
     POST: {
       '/api/v1/admins/approve': approveUser,
@@ -40,7 +44,22 @@ export const handler = async (
   };
 
   try {
-    const handlerFn = routes[event.httpMethod]?.[event.path];
+    // HTTP API com stage nomeado entrega o path com o prefixo do stage
+    // (/ifkpass-api/api/v1/...); a tabela de rotas não tem esse prefixo.
+    const stage = event.requestContext?.stage;
+    const stagePrefix = stage && stage !== '$default' ? `/${stage}` : '';
+    const path =
+      stagePrefix && event.path.startsWith(`${stagePrefix}/`)
+        ? event.path.slice(stagePrefix.length)
+        : event.path;
+
+    // Preflight CORS: a rota catch-all $default encaminha o OPTIONS para cá.
+    // O API Gateway injeta os headers CORS; basta responder 2xx.
+    if (event.httpMethod === 'OPTIONS') {
+      return { statusCode: 204, body: '' };
+    }
+
+    const handlerFn = routes[event.httpMethod]?.[path];
 
     if (handlerFn) {
       const task = handlerFn(event);

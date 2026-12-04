@@ -5,14 +5,14 @@ import {
   updateUser
 } from '@/infra/database/repository/user/user-db.service';
 import { createCheckoutPreference } from '@/infra/mercado-pago/mercado-pago.service';
-import { isDiscountAvailable } from '@/shared/utils/isDiscountAvailabre';
+import { isDiscountAvailable } from '@/shared/utils/isDiscountAvailable';
 
 vi.mock('@/shared/lib/db', () => ({
   db: {}
 }));
 vi.mock('@/infra/database/repository/user/user-db.service');
 vi.mock('@/infra/mercado-pago/mercado-pago.service');
-vi.mock('@/shared/utils/isDiscountAvailabre');
+vi.mock('@/shared/utils/isDiscountAvailable');
 
 describe('PayCard Service', () => {
   beforeEach(() => {
@@ -527,6 +527,87 @@ describe('PayCard Service', () => {
             currency: 'BRL',
             preferenceId: 'pref-123',
             discountApplied: false
+          })
+        })
+      );
+    });
+
+    it('should record paidAt and a 12-month validUntil when approved', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-03T15:00:00.000Z'));
+
+      vi.mocked(findUserById).mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'John',
+        lastName: 'Doe',
+        status: 'approved',
+        rank: 'Verde',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        paymentDetails: {
+          status: 'pending',
+          alreadyPaid: false,
+          updatedAt: new Date().toISOString()
+        }
+      });
+      vi.mocked(updateUser).mockResolvedValue();
+
+      await payCard({
+        userId: 'user-123',
+        action: 'complete-payment',
+        paymentStatus: 'approved',
+        paymentId: 'payment-123'
+      });
+
+      vi.useRealTimers();
+
+      expect(updateUser).toHaveBeenCalledWith(
+        'user-123',
+        expect.objectContaining({
+          paymentDetails: expect.objectContaining({
+            paidAt: '2026-12-03T15:00:00.000Z',
+            validUntil: '2027-12-03T15:00:00.000Z'
+          })
+        })
+      );
+    });
+
+    it('should keep previous paidAt/validUntil when generating a new checkout', async () => {
+      vi.mocked(findUserById).mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'John',
+        lastName: 'Doe',
+        status: 'approved',
+        rank: 'Verde',
+        cardId: 'CARD-123',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        paymentDetails: {
+          status: 'approved',
+          alreadyPaid: true,
+          paidAt: '2026-01-10T00:00:00.000Z',
+          validUntil: '2027-01-10T00:00:00.000Z',
+          updatedAt: new Date().toISOString()
+        }
+      });
+      vi.mocked(createCheckoutPreference).mockResolvedValue({
+        id: 'pref-1',
+        initPoint: 'https://mercadopago.com/checkout',
+        sandboxInitPoint: 'https://mercadopago.com/sandbox'
+      });
+      vi.mocked(updateUser).mockResolvedValue();
+
+      await payCard({ userId: 'user-123', action: 'generate-checkout' });
+
+      expect(updateUser).toHaveBeenCalledWith(
+        'user-123',
+        expect.objectContaining({
+          paymentDetails: expect.objectContaining({
+            alreadyPaid: true,
+            paidAt: '2026-01-10T00:00:00.000Z',
+            validUntil: '2027-01-10T00:00:00.000Z'
           })
         })
       );
