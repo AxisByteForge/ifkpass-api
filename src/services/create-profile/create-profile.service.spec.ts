@@ -315,4 +315,100 @@ describe('CreateProfile Service', () => {
       );
     });
   });
+
+  describe('Review Status', () => {
+    const printed = {
+      birthDate: '1990-01-01',
+      cpf: '12345678900',
+      dojo: 'Dojo São Paulo',
+      rank: 'Amarela',
+      sensei: 'Sensei Name',
+      photoUrl: 'https://bucket/users/user-123/profile-photo-1.jpg'
+    };
+    const body = { ...printed, city: 'São Paulo', phone: '11999999999' };
+    const statusOf = () =>
+      (vi.mocked(updateUser).mock.calls[0][1] as { status?: string }).status;
+
+    beforeEach(() => {
+      vi.mocked(updateUser).mockResolvedValue();
+    });
+
+    it('keeps an approved card when only phone/city change', async () => {
+      vi.mocked(findUserById).mockResolvedValue({
+        ...mockUser,
+        ...printed,
+        status: 'approved'
+      });
+
+      const result = await createProfile({
+        id: 'user-123',
+        body: { ...body, city: 'Campinas', phone: '11988887777' }
+      });
+
+      expect(statusOf()).toBeUndefined();
+      if (result.isRight()) {
+        expect(result.value).toMatchObject({
+          status: 'approved',
+          sentToReview: false
+        });
+      }
+    });
+
+    it.each([
+      ['dojo', { dojo: 'Outro Dojo' }],
+      ['cpf', { cpf: '98765432100' }],
+      [
+        'photo',
+        { photoUrl: 'https://bucket/users/user-123/profile-photo-2.jpg' }
+      ]
+    ])('sends an approved user back to review when %s changes', async (_field, change) => {
+      vi.mocked(findUserById).mockResolvedValue({
+        ...mockUser,
+        ...printed,
+        status: 'approved'
+      });
+
+      const result = await createProfile({
+        id: 'user-123',
+        body: { ...body, ...change }
+      });
+
+      expect(statusOf()).toBe('pending');
+      if (result.isRight()) {
+        expect(result.value).toMatchObject({
+          status: 'pending',
+          sentToReview: true
+        });
+      }
+    });
+
+    it('resubmits a rejected user and keeps the previous reason for the admin', async () => {
+      vi.mocked(findUserById).mockResolvedValue({
+        ...mockUser,
+        ...printed,
+        status: 'rejected',
+        rejectionCategory: 'photo'
+      });
+
+      await createProfile({ id: 'user-123', body });
+
+      const update = vi.mocked(updateUser).mock.calls[0][1];
+      expect(update.status).toBe('pending');
+      expect(update.resubmittedAt).toEqual(expect.any(String));
+      expect(update).not.toHaveProperty('rejectionCategory');
+    });
+
+    it('keeps a pending user pending without marking a resubmission', async () => {
+      vi.mocked(findUserById).mockResolvedValue({
+        ...mockUser,
+        status: 'pending'
+      });
+
+      await createProfile({ id: 'user-123', body });
+
+      const update = vi.mocked(updateUser).mock.calls[0][1];
+      expect(update.status).toBeUndefined();
+      expect(update).not.toHaveProperty('resubmittedAt');
+    });
+  });
 });

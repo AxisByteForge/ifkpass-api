@@ -36,7 +36,7 @@ describe('SendPhoto Service', () => {
       }
 
       expect(getPresignedUploadUrl).toHaveBeenCalledWith(
-        'users/user-123/profile-photo.jpg',
+        expect.stringMatching(/^users\/user-123\/profile-photo-\d+\.jpg$/),
         'test-bucket-name'
       );
     });
@@ -52,8 +52,11 @@ describe('SendPhoto Service', () => {
 
       await sendPhoto({ Id: userId });
 
+      // Nome único por envio (timestamp) para a URL mudar quando a foto muda
       expect(getPresignedUploadUrl).toHaveBeenCalledWith(
-        `users/${userId}/profile-photo.jpg`,
+        expect.stringMatching(
+          new RegExp(`^users/${userId}/profile-photo-\\d+\\.jpg$`)
+        ),
         expect.any(String)
       );
     });

@@ -13,6 +13,7 @@ import {
   CreateProfileUseCaseResponse
 } from './create-profile.service.interface';
 import { left, right } from '@/shared/types/either';
+import { changedSensitiveFields } from '@/shared/utils/review';
 
 export const createProfile = async (
   input: CreateProfileServiceRequest
@@ -47,7 +48,22 @@ export const createProfile = async (
     updatedAt: now
   };
 
+  // Status após salvar:
+  // - recusado → volta para análise (reenvio após correção)
+  // - aprovado → volta para análise só se mudou dado impresso na carteirinha
+  // - pendente → continua pendente
+  const changed = changedSensitiveFields(user, {
+    ...input.body,
+    rank: normalizedRank ?? input.body.rank
+  });
+  const resubmitted = user.status === 'rejected';
+  const backToReview =
+    resubmitted || (user.status === 'approved' && changed.length > 0);
+  const status = backToReview ? 'pending' : user.status;
+
   await updateUser(input.id, {
+    ...(backToReview && { status: 'pending' }),
+    ...(resubmitted && { resubmittedAt: now }),
     birthDate: input.body.birthDate,
     city: input.body.city,
     cpf: input.body.cpf,
@@ -61,6 +77,8 @@ export const createProfile = async (
   });
 
   return right({
-    message: 'Created'
+    message: 'Created',
+    status,
+    sentToReview: backToReview
   });
 };

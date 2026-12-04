@@ -4,10 +4,16 @@ import { RequestHeaders } from '@/shared/types/headers.type';
 import { approveUser as approveUserService } from '@/services/approve-user/approve-user.service';
 import { verifyToken } from '@/infra/jwt/jwt.service';
 import { mapZodErrorToFailure } from '@/shared/utils/map-error-to-failure';
+import {
+  REJECTION_CATEGORIES,
+  REJECTION_NOTE_MAX
+} from '@/shared/utils/review';
 
 const schema = z.object({
   userId: z.string(),
-  status: z.enum(['approved', 'rejected'])
+  status: z.enum(['approved', 'rejected']),
+  rejectionCategory: z.enum(REJECTION_CATEGORIES).optional(),
+  rejectionNote: z.string().max(REJECTION_NOTE_MAX).optional()
 });
 
 export const approveUser = async (
@@ -41,7 +47,10 @@ export const approveUser = async (
     const body = schema.parse(JSON.parse(event.body || '{}'));
     const result = await approveUserService({
       userId: body.userId,
-      status: body.status
+      status: body.status,
+      adminId: token.id,
+      rejectionCategory: body.rejectionCategory,
+      rejectionNote: body.rejectionNote
     });
 
     if (result.isLeft()) {

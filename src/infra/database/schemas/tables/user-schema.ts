@@ -34,7 +34,15 @@ export const users = pgTable(
     paymentDetails: jsonb('payment_details'),
 
     // Status & Control
-    status: varchar('status', { length: 50 }).notNull().default('pending'), // pending | approved | rejected
+    status: varchar('status', { length: 50 }).notNull().default('pending'), // pending | approved | rejected | revoked
+
+    // Review (aprovação/recusa pelo admin da federação)
+    reviewedBy: uuid('reviewed_by'),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    rejectionCategory: varchar('rejection_category', { length: 50 }),
+    rejectionNote: varchar('rejection_note', { length: 500 }),
+    // Quando um cadastro recusado foi corrigido e voltou para análise
+    resubmittedAt: timestamp('resubmitted_at', { withTimezone: true }),
 
     // Timestamps
     createdAt: timestamp('created_at', { withTimezone: true })

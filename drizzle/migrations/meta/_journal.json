@@ -36,6 +36,13 @@
       "when": 1796344627819,
       "tag": "0004_card_id_unique_index",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796356015276,
+      "tag": "0005_review_and_revocation",
+      "breakpoints": true
     }
   ]
 }

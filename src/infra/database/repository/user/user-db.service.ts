@@ -1,4 +1,4 @@
-import { eq, count, asc } from 'drizzle-orm';
+import { and, asc, count, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 
 import { UserDbData } from './user-db.interface';
@@ -22,8 +22,15 @@ const userDbData = (user: User): UserDbData => ({
   sensei: user.sensei || undefined,
   photoUrl: user.photoUrl || undefined,
   cardId: user.cardId || undefined,
+  reviewedBy: user.reviewedBy ?? undefined,
+  reviewedAt: user.reviewedAt?.toISOString() ?? undefined,
+  rejectionCategory: user.rejectionCategory ?? undefined,
+  rejectionNote: user.rejectionNote ?? undefined,
+  resubmittedAt: user.resubmittedAt?.toISOString() ?? undefined,
   paymentDetails: user.paymentDetails as UserDbData['paymentDetails']
 });
+
+const toDateOrNull = (value: string | null) => (value ? new Date(value) : null);
 
 export const findUserByEmail = async (
   email: string
@@ -108,6 +115,15 @@ export const updateUser = async (
   if (data.sensei !== undefined) updateData.sensei = data.sensei;
   if (data.photoUrl !== undefined) updateData.photoUrl = data.photoUrl;
   if (data.cardId !== undefined) updateData.cardId = data.cardId;
+  if (data.reviewedBy !== undefined) updateData.reviewedBy = data.reviewedBy;
+  if (data.reviewedAt !== undefined)
+    updateData.reviewedAt = toDateOrNull(data.reviewedAt);
+  if (data.rejectionCategory !== undefined)
+    updateData.rejectionCategory = data.rejectionCategory;
+  if (data.rejectionNote !== undefined)
+    updateData.rejectionNote = data.rejectionNote;
+  if (data.resubmittedAt !== undefined)
+    updateData.resubmittedAt = toDateOrNull(data.resubmittedAt);
   if (data.paymentDetails !== undefined)
     updateData.paymentDetails = data.paymentDetails;
 
@@ -130,6 +146,53 @@ export const updateUserStatus = async (
       updatedAt: new Date()
     })
     .where(eq(users.id, Id));
+};
+
+/**
+ * Lista de praticantes para o admin: filtro opcional por status e busca por
+ * nome, sobrenome, e-mail ou cardId (sem diferenciar maiúsculas). Ordem
+ * alfabética por nome.
+ */
+export const findUsers = async ({
+  status,
+  search,
+  limit = 20,
+  offset = 0
+}: {
+  status?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ data: UserDbData[]; total: number }> => {
+  const conditions: SQL[] = [];
+  if (status) conditions.push(eq(users.status, status));
+  const term = search?.trim();
+  if (term) {
+    const pattern = `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const match = or(
+      ilike(sql`${users.name} || ' ' || ${users.lastName}`, pattern),
+      ilike(users.email, pattern),
+      ilike(users.cardId, pattern)
+    );
+    if (match) conditions.push(match);
+  }
+  const where = conditions.length ? and(...conditions) : undefined;
+
+  const [rows, totalResult] = await Promise.all([
+    db
+      .select()
+      .from(users)
+      .where(where)
+      .orderBy(asc(users.name), asc(users.lastName))
+      .limit(limit)
+      .offset(offset),
+    db.select({ count: count() }).from(users).where(where)
+  ]);
+
+  return {
+    data: rows.map(userDbData),
+    total: totalResult[0]?.count ?? 0
+  };
 };
 
 export const findUsersByStatus = async (

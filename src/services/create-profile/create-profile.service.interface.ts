@@ -17,6 +17,10 @@ export interface CreateProfileServiceRequest {
 
 export interface CreateProfileOutput {
   message: string;
+  /** Status do cadastro depois de salvar */
+  status: string;
+  /** true quando o salvamento mandou o cadastro para (nova) análise */
+  sentToReview: boolean;
 }
 
 export type CreateProfileUseCaseResponse = Either<Failure, CreateProfileOutput>;

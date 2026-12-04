@@ -18,8 +18,11 @@ export const getMe = async (
     });
   }
 
+  // reviewedBy (id do admin) é interno da federação
+  const { reviewedBy: _reviewedBy, ...profile } = user;
+
   return right({
-    ...user,
+    ...profile,
     validity: getCardValidity(user)
   });
 };
