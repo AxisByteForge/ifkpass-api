@@ -290,8 +290,7 @@ describe('PayCard Service', () => {
             rank: 'Não informado',
             beltCategory: 'colored',
             cardId: 'CARD-123'
-          }),
-          idempotencyKey: 'CARD-123'
+          })
         })
       );
     });
@@ -345,7 +344,7 @@ describe('PayCard Service', () => {
       );
     });
 
-    it('should use cardId as idempotencyKey when present', async () => {
+    it('should not pin the preference to the cardId (no idempotencyKey)', async () => {
       const mockUser = {
         id: 'user-123',
         email: 'user@example.com',
@@ -380,13 +379,15 @@ describe('PayCard Service', () => {
         expect.objectContaining({
           metadata: expect.objectContaining({
             cardId: 'UNIQUE-CARD-ID'
-          }),
-          idempotencyKey: 'UNIQUE-CARD-ID'
+          })
         })
       );
+      expect(
+        vi.mocked(createCheckoutPreference).mock.calls[0][0].idempotencyKey
+      ).toBeUndefined();
     });
 
-    it('should use undefined as idempotencyKey when cardId is not present', async () => {
+    it('should pass the checkout return url as backUrl', async () => {
       const mockUser = {
         id: 'user-123',
         email: 'user@example.com',
@@ -414,7 +415,9 @@ describe('PayCard Service', () => {
 
       await payCard({
         userId: 'user-123',
-        action: 'create'
+        action: 'create',
+        checkoutReturnUrl:
+          'https://api.example.com/ifkpass-api/api/v1/mercado-pago/return'
       });
 
       expect(createCheckoutPreference).toHaveBeenCalledWith(
@@ -422,7 +425,8 @@ describe('PayCard Service', () => {
           metadata: expect.objectContaining({
             cardId: 'Não informado'
           }),
-          idempotencyKey: undefined
+          backUrl:
+            'https://api.example.com/ifkpass-api/api/v1/mercado-pago/return'
         })
       );
     });

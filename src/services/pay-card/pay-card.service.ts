@@ -126,7 +126,10 @@ export const payCard = async (
       beltCategory,
       cardId: user.cardId ?? 'Não informado'
     },
-    idempotencyKey: user.cardId || undefined
+    // Sem idempotencyKey fixa (era o cardId): o Mercado Pago devolveria a
+    // primeira preferência criada, com valor e back_urls antigos. Preferência
+    // duplicada é só um link a mais — não gera cobrança.
+    backUrl: input.checkoutReturnUrl
   });
 
   await updateUser(input.userId, {

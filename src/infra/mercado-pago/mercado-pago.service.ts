@@ -18,6 +18,8 @@ export const createCheckoutPreference = async (
 
   const webhookUrl = process.env.MERCADO_PAGO_WEBHOOK_URL;
   const webAppUrl = process.env.WEB_APP_URL?.replace(/\/$/, '');
+  const returnUrl =
+    input.backUrl ?? (webAppUrl ? `${webAppUrl}/pagamento/retorno` : undefined);
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${accessToken}`,
@@ -45,17 +47,17 @@ export const createCheckoutPreference = async (
     metadata: input.metadata,
     external_reference: input.metadata?.userId,
     notification_url: webhookUrl,
-    // Brings the user back to the web app after checkout
-    ...(webAppUrl && {
+    // Traz o usuário de volta ao site. O normal é backUrl = rota de retorno
+    // da própria API (https), que redireciona para o site; o Mercado Pago
+    // descarta back_urls localhost e recusa auto_return para URL não https.
+    ...(returnUrl && {
       back_urls: {
-        success: `${webAppUrl}/pagamento/retorno`,
-        pending: `${webAppUrl}/pagamento/retorno`,
-        failure: `${webAppUrl}/pagamento/retorno`
+        success: returnUrl,
+        pending: returnUrl,
+        failure: returnUrl
       }
     }),
-    // O Mercado Pago recusa auto_return (400 invalid_auto_return) com URL de
-    // retorno localhost/http; em dev o usuário volta pelo botão do checkout.
-    ...(webAppUrl?.startsWith('https://') && { auto_return: 'approved' })
+    ...(returnUrl?.startsWith('https://') && { auto_return: 'approved' })
   };
 
   const response = await fetch(

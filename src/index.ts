@@ -19,6 +19,7 @@ import { refreshToken } from './handlers/refresh-token';
 import { listPendingUsers } from './handlers/list-pending-users';
 import { getMe } from './handlers/get-me';
 import { validateCard } from './handlers/validate-card';
+import { mercadoPagoReturn } from './handlers/mercado-pago-return';
 
 export const handler = async (
   event: APIGatewayProxyEvent,
@@ -28,7 +29,8 @@ export const handler = async (
     GET: {
       '/api/v1/admins/users/pending': listPendingUsers,
       '/api/v1/users/me': getMe,
-      '/api/v1/cards/validate': validateCard
+      '/api/v1/cards/validate': validateCard,
+      '/api/v1/mercado-pago/return': mercadoPagoReturn
     },
     POST: {
       '/api/v1/admins/approve': approveUser,

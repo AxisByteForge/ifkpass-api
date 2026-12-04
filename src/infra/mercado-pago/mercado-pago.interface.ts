@@ -12,6 +12,8 @@ export interface CreateCheckoutPreferenceInput {
   };
   metadata?: Record<string, string | number | boolean>;
   idempotencyKey?: string;
+  /** URL de retorno após o checkout; sem ela, usa WEB_APP_URL/pagamento/retorno */
+  backUrl?: string;
 }
 
 export interface PaymentDetails {

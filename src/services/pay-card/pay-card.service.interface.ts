@@ -6,6 +6,8 @@ export interface PayCardServiceRequest {
   action: 'create' | 'generate-checkout' | 'complete-payment';
   paymentStatus?: 'approved' | 'pending' | 'rejected';
   paymentId?: string;
+  /** back_url do checkout (rota de retorno da própria API, https) */
+  checkoutReturnUrl?: string;
 }
 
 export enum UserStatus {
