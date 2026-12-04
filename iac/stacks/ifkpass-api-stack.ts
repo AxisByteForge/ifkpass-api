@@ -2,7 +2,8 @@ import * as cdk from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
-import * as apigateway from 'aws-cdk-lib/aws-apigateway';
+import * as apigatewayv2 from 'aws-cdk-lib/aws-apigatewayv2';
+import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { Construct } from 'constructs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -78,7 +79,10 @@ export class IfkpassApiStack extends cdk.Stack {
       MERCADO_PAGO_ACCESS_TOKEN: process.env.MERCADO_PAGO_ACCESS_TOKEN || '',
       MERCADO_PAGO_PUBLIC_KEY: process.env.MERCADO_PAGO_PUBLIC_KEY || '',
       MERCADO_PAGO_WEBHOOK_URL: process.env.MERCADO_PAGO_WEBHOOK_URL || '',
-      MERCADO_PAGO_WEBHOOK_SECRET: process.env.MERCADO_PAGO_WEBHOOK_SECRET || ''
+      MERCADO_PAGO_WEBHOOK_SECRET:
+        process.env.MERCADO_PAGO_WEBHOOK_SECRET || '',
+      // Site (retorno do checkout do Mercado Pago)
+      WEB_APP_URL: process.env.WEB_APP_URL || ''
     };
 
     const proxyFunction = new lambda.Function(this, 'ProxyFunction', {
@@ -98,13 +102,48 @@ export class IfkpassApiStack extends cdk.Stack {
       architecture: lambda.Architecture.X86_64
     });
 
-    const api = new apigateway.LambdaRestApi(this, 'ProxyApi', {
-      restApiName: SERVICE_NAME,
-      handler: proxyFunction,
-      proxy: true,
-      deployOptions: {
-        stageName: SERVICE_NAME
-      }
+    // HTTP API em vez de REST API: mesmo comportamento de proxy (qualquer
+    // método/caminho cai na mesma Lambda via rota catch-all $default), mas a
+    // $1,00/milhão de requisições em vez de $3,50/milhão da REST API.
+    // payloadFormatVersion 1.0 mantém o evento no mesmo formato que os
+    // handlers já esperam (event.httpMethod, event.path) — zero mudança de código.
+    // CORS para o site mobile-first (ifkpass-web). WEB_ORIGIN aceita várias
+    // origens separadas por vírgula; o API Gateway responde o preflight
+    // OPTIONS sozinho e injeta os headers CORS nas respostas da Lambda.
+    const webOrigins = (process.env.WEB_ORIGIN || 'http://localhost:5173')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean);
+
+    // ID 'ProxyHttpApi' (não 'ProxyApi'): o CloudFormation não troca o tipo de
+    // um recurso existente, então a HTTP API nasce com ID lógico novo e a REST
+    // API antiga é removida no mesmo deploy (a URL mudou nessa migração).
+    const api = new apigatewayv2.HttpApi(this, 'ProxyHttpApi', {
+      apiName: SERVICE_NAME,
+      createDefaultStage: false,
+      corsPreflight: {
+        allowOrigins: webOrigins,
+        allowMethods: [
+          apigatewayv2.CorsHttpMethod.GET,
+          apigatewayv2.CorsHttpMethod.POST,
+          apigatewayv2.CorsHttpMethod.OPTIONS
+        ],
+        allowHeaders: ['Content-Type', 'Authorization'],
+        maxAge: cdk.Duration.hours(1)
+      },
+      defaultIntegration: new HttpLambdaIntegration(
+        'ProxyIntegration',
+        proxyFunction,
+        { payloadFormatVersion: apigatewayv2.PayloadFormatVersion.VERSION_1_0 }
+      )
+    });
+
+    // Stage nomeado (em vez do $default implícito) para manter a mesma URL
+    // base que a REST API expunha (.../ifkpass-api/...).
+    const stage = new apigatewayv2.HttpStage(this, 'ProxyApiStage', {
+      httpApi: api,
+      stageName: SERVICE_NAME,
+      autoDeploy: true
     });
 
     new cdk.CfnOutput(this, 'ProxyFunctionName', {
@@ -126,7 +165,7 @@ export class IfkpassApiStack extends cdk.Stack {
     });
 
     new cdk.CfnOutput(this, 'ApiGatewayUrl', {
-      value: api.url,
+      value: stage.url,
       description: 'Endpoint público do API Gateway (Lambda proxy)',
       exportName: `${SERVICE_NAME}-ApiGatewayUrl`
     });

@@ -16,7 +16,9 @@ const payCard = async (
 ): Promise<APIGatewayProxyResult> => {
   try {
     const headers = event.headers as Partial<RequestHeaders>;
-    const tokenResult = verifyToken(headers.Authorization ?? '');
+    const tokenResult = verifyToken(
+      headers.Authorization ?? headers.authorization ?? ''
+    );
 
     if (tokenResult.isLeft()) {
       const { reason, statusCode } = tokenResult.value;
