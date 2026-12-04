@@ -10,6 +10,7 @@ import {
 import { generateTokenPair } from '@/infra/jwt/jwt.service';
 import { findAdminByEmail } from '@/infra/database/repository/admins/admins-db.service';
 import { left, right } from '@/shared/types/either';
+import { isTestLogin } from '@/shared/utils/testLogin';
 import type { Either } from '@/shared/types/either';
 import type { Failure } from '@/shared/types/failure.type';
 
@@ -52,6 +53,22 @@ export const authenticate = async (
 
   const user = userResult.value;
   const code = input.code;
+
+  // TEMPORÁRIO (fase de testes, sem e-mail funcionando): códigos fixos,
+  // um para praticante e outro para admin. Ver src/shared/utils/testLogin.ts
+  if (isTestLogin(input.email, code, user.isAdmin ? 'admin' : 'user')) {
+    console.warn('[authenticate] login com código de teste', {
+      id: user.id,
+      isAdmin: user.isAdmin
+    });
+    return right(
+      generateTokenPair(
+        user.isAdmin
+          ? { id: user.id, email: user.email, isAdmin: true }
+          : { id: user.id, email: user.email }
+      )
+    );
+  }
 
   const authToken = await findValidToken(
     code,

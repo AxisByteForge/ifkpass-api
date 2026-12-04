@@ -82,7 +82,13 @@ export class IfkpassApiStack extends cdk.Stack {
       MERCADO_PAGO_WEBHOOK_SECRET:
         process.env.MERCADO_PAGO_WEBHOOK_SECRET || '',
       // Site (retorno do checkout do Mercado Pago)
-      WEB_APP_URL: process.env.WEB_APP_URL || ''
+      WEB_APP_URL: process.env.WEB_APP_URL || '',
+      // TEMPORÁRIO (fase de testes): códigos de login fixos (praticante e
+      // admin). Vazio = desligado. Ver src/shared/utils/testLogin.ts
+      TEST_LOGIN_CODE: process.env.TEST_LOGIN_CODE || '',
+      TEST_LOGIN_EMAILS: process.env.TEST_LOGIN_EMAILS || '',
+      TEST_ADMIN_LOGIN_CODE: process.env.TEST_ADMIN_LOGIN_CODE || '',
+      TEST_ADMIN_LOGIN_EMAILS: process.env.TEST_ADMIN_LOGIN_EMAILS || ''
     };
 
     const proxyFunction = new lambda.Function(this, 'ProxyFunction', {

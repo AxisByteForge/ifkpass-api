@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest';
 import { authenticate } from './authenticate.service';
 import { findUserByEmail } from '@/infra/database/repository/user/user-db.service';
 import {
@@ -31,6 +31,93 @@ const mockUser = {
 describe('Authenticate Service', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe('Test login code (temporary)', () => {
+    beforeEach(() => {
+      vi.stubEnv('TEST_LOGIN_CODE', '990000');
+      vi.stubEnv('TEST_LOGIN_EMAILS', 'user@example.com');
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      vi.mocked(generateTokenPair).mockReturnValue({
+        accessToken: 'a',
+        refreshToken: 'r'
+      });
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('lets an allowed test user in without an issued code', async () => {
+      vi.mocked(findAdminByEmail).mockResolvedValue(null);
+      vi.mocked(findUserByEmail).mockResolvedValue(mockUser);
+
+      const result = await authenticate({
+        email: 'user@example.com',
+        code: '990000'
+      });
+
+      expect(result.isRight()).toBe(true);
+      expect(findValidToken).not.toHaveBeenCalled();
+      expect(generateTokenPair).toHaveBeenCalledWith({
+        id: 'user-123',
+        email: 'user@example.com'
+      });
+    });
+
+    it('the user code never opens an admin account', async () => {
+      vi.stubEnv('TEST_LOGIN_EMAILS', '*');
+      vi.mocked(findAdminByEmail).mockResolvedValue({
+        id: 'admin-1',
+        email: 'admin@example.com'
+      } as never);
+      vi.mocked(findValidToken).mockResolvedValue(null);
+
+      const result = await authenticate({
+        email: 'admin@example.com',
+        code: '990000'
+      });
+
+      expect(result.isLeft()).toBe(true);
+      if (result.isLeft()) expect(result.value.statusCode).toBe(401);
+    });
+
+    it('lets an admin in with the admin test code', async () => {
+      vi.stubEnv('TEST_ADMIN_LOGIN_CODE', '480000');
+      vi.stubEnv('TEST_ADMIN_LOGIN_EMAILS', '*');
+      vi.mocked(findAdminByEmail).mockResolvedValue({
+        id: 'admin-1',
+        email: 'admin@example.com'
+      } as never);
+
+      const result = await authenticate({
+        email: 'admin@example.com',
+        code: '480000'
+      });
+
+      expect(result.isRight()).toBe(true);
+      expect(findValidToken).not.toHaveBeenCalled();
+      expect(generateTokenPair).toHaveBeenCalledWith({
+        id: 'admin-1',
+        email: 'admin@example.com',
+        isAdmin: true
+      });
+    });
+
+    it('does not open other accounts', async () => {
+      vi.mocked(findAdminByEmail).mockResolvedValue(null);
+      vi.mocked(findUserByEmail).mockResolvedValue({
+        ...mockUser,
+        id: 'real-1',
+        email: 'real@example.com'
+      });
+      vi.mocked(findValidToken).mockResolvedValue(null);
+
+      const result = await authenticate({
+        email: 'real@example.com',
+        code: '990000'
+      });
+
+      expect(result.isLeft()).toBe(true);
+      if (result.isLeft()) expect(result.value.statusCode).toBe(401);
+    });
   });
 
   describe('User Not Found', () => {
