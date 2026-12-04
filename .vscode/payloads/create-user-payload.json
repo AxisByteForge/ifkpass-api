@@ -1,5 +1,5 @@
 {
-  "body": "{\"name\":\"John\",\"lastName\":\"Doe\",\"email\":\"barretoruan77@gmail.com\",\"password\":\"ifkPass@Admin2025\"}",
+  "body": "{\"name\":\"Teste\",\"lastName\":\"Exemplo\",\"email\":\"teste.exemplo@example.com\"}",
   "httpMethod": "POST",
   "path": "/api/v1/users/signup",
   "headers": {

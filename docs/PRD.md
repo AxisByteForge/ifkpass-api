@@ -1,11 +1,11 @@
-# IFK Pass — Produto e regras de negócio
+# Kentouryukai Pass — Produto e regras de negócio
 
 > Documento vivo. Mudança em valor, prazo ou regra de faixa deve ser refletida aqui **no mesmo PR**
 > que altera o código.
 
 ## Problema
 
-A filiação de praticantes de karatê do IFK era controlada manualmente: ficha em papel, conferência
+A filiação de praticantes de karatê da Kentouryukai (filiada à federação IFK) era controlada manualmente: ficha em papel, conferência
 pelo sensei responsável e cobrança da anuidade por fora. Isso gerava cadastro inconsistente,
 dificuldade de saber quem está em dia e nenhum registro digital verificável em evento ou exame de faixa.
 
@@ -21,7 +21,7 @@ identifica sua carteirinha do ano.
 
 | Persona | Quem é | O que precisa |
 | --- | --- | --- |
-| **Praticante** | Aluno de karatê filiado ao IFK | Se cadastrar, enviar foto, pagar a anuidade e ter a carteirinha válida |
+| **Praticante** | Aluno de karatê filiado à Kentouryukai | Se cadastrar, enviar foto, pagar a anuidade e ter a carteirinha válida |
 | **Administrador** | Responsável pela federação | Conferir cadastros pendentes e aprovar ou rejeitar |
 
 ## Jornada do praticante
@@ -141,7 +141,7 @@ Code do verso. Também é a chave de idempotência do checkout. Único no banco
 
 - Aplicativos nativos para App Store e Play Store (a prioridade é o site mobile-first).
 - Renovação automática de anuidade de um ano para o outro.
-- Emissão da carteirinha pela API — o site (`ifkpass-web`) renderiza a frente na tela e gera o PDF
+- Emissão da carteirinha pela API — o site (`kentouryukaipass-web`) renderiza a frente na tela e gera o PDF
   frente e verso no navegador.
 - Histórico de graduações e exames de faixa.
 - Notificação de vencimento.

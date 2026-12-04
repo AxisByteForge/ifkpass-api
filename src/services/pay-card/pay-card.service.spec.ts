@@ -437,7 +437,7 @@ describe('PayCard Service', () => {
         userId: 'user-123',
         action: 'create',
         checkoutReturnUrl:
-          'https://api.example.com/ifkpass-api/api/v1/mercado-pago/return'
+          'https://api.example.com/kentouryukaipass-api/api/v1/mercado-pago/return'
       });
 
       expect(createCheckoutPreference).toHaveBeenCalledWith(
@@ -446,7 +446,7 @@ describe('PayCard Service', () => {
             cardId: 'Não informado'
           }),
           backUrl:
-            'https://api.example.com/ifkpass-api/api/v1/mercado-pago/return'
+            'https://api.example.com/kentouryukaipass-api/api/v1/mercado-pago/return'
         })
       );
     });

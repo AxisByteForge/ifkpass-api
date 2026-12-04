@@ -12,14 +12,14 @@ describe('buildPaymentReturnRedirect', () => {
   });
 
   it('handles a trailing slash in WEB_APP_URL', () => {
-    expect(buildPaymentReturnRedirect('https://ifk.example.com/', null)).toBe(
-      'https://ifk.example.com/pagamento/retorno'
-    );
+    expect(
+      buildPaymentReturnRedirect('https://kentouryukai.example.com/', null)
+    ).toBe('https://kentouryukai.example.com/pagamento/retorno');
   });
 
   it('forwards Mercado Pago status params', () => {
     const url = new URL(
-      buildPaymentReturnRedirect('https://ifk.example.com', {
+      buildPaymentReturnRedirect('https://kentouryukai.example.com', {
         status: 'approved',
         collection_status: 'approved',
         payment_id: '123',
@@ -34,13 +34,13 @@ describe('buildPaymentReturnRedirect', () => {
 
   it('drops unknown params and never lets the query choose the host', () => {
     const url = new URL(
-      buildPaymentReturnRedirect('https://ifk.example.com', {
+      buildPaymentReturnRedirect('https://kentouryukai.example.com', {
         redirect: 'https://evil.example',
         next: '//evil.example',
         external_reference: 'user-id'
       })
     );
-    expect(url.origin).toBe('https://ifk.example.com');
+    expect(url.origin).toBe('https://kentouryukai.example.com');
     expect(url.search).toBe('');
   });
 });
