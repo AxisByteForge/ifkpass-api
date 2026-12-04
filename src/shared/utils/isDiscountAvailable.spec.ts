@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isDiscountAvailable } from './isDiscountAvailabre';
+import { isDiscountAvailable } from './isDiscountAvailable';
 
 describe('isDiscountAvailable', () => {
   it('should return true when current date is before the discount deadline', () => {
