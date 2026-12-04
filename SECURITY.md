@@ -4,7 +4,7 @@
 
 **Não abra issue pública para falha de segurança.**
 
-Use o [Security Advisory privado do GitHub](https://github.com/AxisByteForge/ifkpass-api/security/advisories/new)
+Use o [Security Advisory privado do GitHub](https://github.com/AxisByteForge/kentouryukaipass-api/security/advisories/new)
 ou procure os mantenedores em canal privado.
 
 Inclua: descrição, passos de reprodução, impacto e versão/commit afetado. Retornamos em até
