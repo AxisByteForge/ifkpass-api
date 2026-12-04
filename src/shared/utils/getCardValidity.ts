@@ -4,7 +4,9 @@ export type CardValidityReason =
   | 'valid'
   | 'expired'
   | 'unpaid'
-  | 'not_approved';
+  | 'not_approved'
+  // Cancelada pelo admin da federação (status 'revoked')
+  | 'revoked';
 
 export interface CardValidity {
   isValid: boolean;
@@ -45,6 +47,10 @@ export const getCardValidity = (
   const validUntil = paid
     ? (payment.validUntil ?? computeValidUntil(new Date(paidAt as string)))
     : undefined;
+
+  if (user.status === 'revoked') {
+    return { isValid: false, reason: 'revoked', paidAt, validUntil };
+  }
 
   if (user.status !== 'approved') {
     return { isValid: false, reason: 'not_approved', paidAt, validUntil };

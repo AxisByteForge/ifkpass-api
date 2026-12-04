@@ -85,6 +85,23 @@ describe('getCardValidity', () => {
     }
   });
 
+  it('should be revoked when the federation cancelled the card, even if paid and in date', () => {
+    const result = getCardValidity(
+      {
+        status: 'revoked',
+        paymentDetails: {
+          alreadyPaid: true,
+          paidAt: '2026-06-01T00:00:00.000Z',
+          updatedAt: '2026-06-01T00:00:00.000Z'
+        }
+      },
+      now
+    );
+
+    expect(result.isValid).toBe(false);
+    expect(result.reason).toBe('revoked');
+  });
+
   it('should fall back to paymentDetails.updatedAt for legacy payments', () => {
     const result = getCardValidity(
       {

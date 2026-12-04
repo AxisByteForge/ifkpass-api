@@ -54,6 +54,14 @@ export const payCard = async (
     });
   }
 
+  if (user.status === 'revoked') {
+    return left({
+      reason:
+        'Card was cancelled by the federation. Please contact administration.',
+      statusCode: 403
+    });
+  }
+
   const beltCategory = getBeltCategory(user.rank || undefined);
   const currentPaymentDetails = user.paymentDetails;
 

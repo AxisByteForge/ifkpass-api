@@ -63,6 +63,26 @@ describe('PayCard Service', () => {
       }
     });
 
+    it('should return error when the card was cancelled (revoked)', async () => {
+      vi.mocked(findUserById).mockResolvedValue({
+        id: 'user-123',
+        email: 'user@example.com',
+        name: 'John',
+        lastName: 'Doe',
+        status: 'revoked',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+
+      const result = await payCard({ userId: 'user-123', action: 'create' });
+
+      expect(result.isLeft()).toBe(true);
+      if (result.isLeft()) {
+        expect(result.value.reason).toContain('cancelled');
+        expect(result.value.statusCode).toBe(403);
+      }
+    });
+
     it('should return error when user is pending', async () => {
       const mockUser = {
         id: 'user-123',

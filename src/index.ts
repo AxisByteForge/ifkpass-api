@@ -20,6 +20,8 @@ import { listPendingUsers } from './handlers/list-pending-users';
 import { getMe } from './handlers/get-me';
 import { validateCard } from './handlers/validate-card';
 import { mercadoPagoReturn } from './handlers/mercado-pago-return';
+import { listUsers } from './handlers/list-users';
+import { setCardStatus } from './handlers/set-card-status';
 
 export const handler = async (
   event: APIGatewayProxyEvent,
@@ -28,12 +30,14 @@ export const handler = async (
   const routes: any = {
     GET: {
       '/api/v1/admins/users/pending': listPendingUsers,
+      '/api/v1/admins/users': listUsers,
       '/api/v1/users/me': getMe,
       '/api/v1/cards/validate': validateCard,
       '/api/v1/mercado-pago/return': mercadoPagoReturn
     },
     POST: {
       '/api/v1/admins/approve': approveUser,
+      '/api/v1/admins/users/card-status': setCardStatus,
       '/api/v1/users/signup': createUser,
       '/api/v1/users/signin': signinUser,
       '/api/v1/users/profile': createProfile,
