@@ -3,6 +3,7 @@ import type {
   APIGatewayProxyResult,
   Context
 } from 'aws-lambda';
+import { loadSecrets } from '@/infra/secrets/load-secrets';
 import { logger } from '@/shared/utils/logger';
 import { approveUser } from './handlers/approve-user';
 import { authenticate } from './handlers/authenticate';
@@ -28,6 +29,18 @@ export const handler = async (
   event: APIGatewayProxyEvent,
   context: Context
 ): Promise<APIGatewayProxyResult> => {
+  // Segredos do Parameter Store → process.env (uma vez por instância).
+  // Precisa vir antes de qualquer acesso a banco, JWT, Resend ou Mercado Pago.
+  try {
+    await loadSecrets();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : 'loadSecrets');
+    return {
+      statusCode: 500,
+      body: JSON.stringify({ message: 'internal server error' })
+    };
+  }
+
   // Agendamento diário (EventBridge), não é requisição HTTP
   if (isDailyCleanupEvent(event)) {
     const summary = await runDailyCleanup();

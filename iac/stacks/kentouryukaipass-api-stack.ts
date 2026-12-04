@@ -12,6 +12,7 @@ import * as route53Targets from 'aws-cdk-lib/aws-route53-targets';
 import { Construct } from 'constructs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { SECRETS_PATH } from '../secrets';
 
 const SERVICE_NAME = 'kentouryukaipass-api';
 const REGION = 'us-east-1';
@@ -66,31 +67,36 @@ export class KentouryukaipassApiStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.DESTROY
     });
 
-    // A AWS limita o total destas variáveis a 4 KB (as chaves JWT ocupam
-    // ~3 KB). Só repasse o que o código lê; não volte a pôr STAGE, SERVICE,
-    // VERSION, PORT, ACCOUNT_ID ou MERCADO_PAGO_PUBLIC_KEY (nunca usadas).
+    // Segredos: lidos do Parameter Store em SECRETS_PATH (ver iac/secrets.ts).
+    // Leitura só desse caminho; a chave KMS padrão aws/ssm já autoriza a
+    // decriptação via SSM para quem pode ler o parâmetro.
+    const secretsPathArn = `arn:aws:ssm:${this.region}:${this.account}:parameter${SECRETS_PATH.replace(/\/$/, '')}`;
+    lambdaRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['ssm:GetParametersByPath'],
+        resources: [secretsPathArn, `${secretsPathArn}/*`]
+      })
+    );
+
+    // Só configuração NÃO secreta (aparece no console e no CloudFormation).
+    // Segredo novo vai em iac/secrets.ts, nunca aqui. A AWS limita o total a
+    // 4 KB; não volte a pôr STAGE, SERVICE, VERSION, PORT, ACCOUNT_ID ou
+    // MERCADO_PAGO_PUBLIC_KEY (nunca usadas).
     const environment: Record<string, string> = {
       NODE_ENV: process.env.NODE_ENV || 'dev',
       REGION: process.env.REGION || REGION,
-      // Database
-      DATABASE_URL: process.env.DATABASE_URL || '',
-      // JWT (legacy + RSA keys)
+      SECRETS_PATH,
+      // JWT (configuração; as chaves são segredo)
       TOKEN_PREFIX: process.env.TOKEN_PREFIX || '',
       JWT_EXPIRATION: process.env.JWT_EXPIRATION || '',
       JWT_REFRESH_TOKEN_EXPIRATION:
         process.env.JWT_REFRESH_TOKEN_EXPIRATION || '',
-      JWT_PRIVATE_KEY: process.env.JWT_PRIVATE_KEY || '',
-      JWT_PUBLIC_KEY: process.env.JWT_PUBLIC_KEY || '',
       // Email
-      RESEND_API_KEY: process.env.RESEND_API_KEY || '',
       RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL || '',
       // S3
       PROFILE_BUCKET_NAME: process.env.PROFILE_BUCKET_NAME || '',
       // Mercado Pago
-      MERCADO_PAGO_ACCESS_TOKEN: process.env.MERCADO_PAGO_ACCESS_TOKEN || '',
       MERCADO_PAGO_WEBHOOK_URL: process.env.MERCADO_PAGO_WEBHOOK_URL || '',
-      MERCADO_PAGO_WEBHOOK_SECRET:
-        process.env.MERCADO_PAGO_WEBHOOK_SECRET || '',
       // Anuidade (R$) e prazo do desconto (MM-DD). Vazio = valor padrão do
       // código. Ver src/shared/lib/config/pricing.ts
       PRICE_COLORED: process.env.PRICE_COLORED || '',
@@ -100,11 +106,10 @@ export class KentouryukaipassApiStack extends cdk.Stack {
       DISCOUNT_DEADLINE: process.env.DISCOUNT_DEADLINE || '',
       // Site (retorno do checkout do Mercado Pago)
       WEB_APP_URL: process.env.WEB_APP_URL || '',
-      // TEMPORÁRIO (fase de testes): códigos de login fixos (praticante e
-      // admin). Vazio = desligado. Ver src/shared/utils/testLogin.ts
-      TEST_LOGIN_CODE: process.env.TEST_LOGIN_CODE || '',
+      // TEMPORÁRIO (fase de testes): para quem valem os códigos de login
+      // fixos. Os códigos em si são segredo (iac/secrets.ts); sem eles, o
+      // recurso fica desligado. Ver src/shared/utils/testLogin.ts
       TEST_LOGIN_EMAILS: process.env.TEST_LOGIN_EMAILS || '',
-      TEST_ADMIN_LOGIN_CODE: process.env.TEST_ADMIN_LOGIN_CODE || '',
       TEST_ADMIN_LOGIN_EMAILS: process.env.TEST_ADMIN_LOGIN_EMAILS || ''
     };
 

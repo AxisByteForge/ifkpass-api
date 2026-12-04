@@ -27,6 +27,8 @@
     "lambda:approve-user": "npm run lambda:local .vscode/payloads/approve-user-payload.json",
     "lambda:pay-card": "npm run lambda:local .vscode/payloads/pay-card-payload.json",
     "lambda:mercado-pago-webhook": "npm run lambda:local .vscode/payloads/mercado-pago-webhook-payload.json",
+    "secrets:push": "tsx scripts/secrets-push.ts",
+    "secrets:reload": "bash scripts/secrets-reload.sh",
     "cdk:synth": "cdk synth",
     "cdk:deploy": "npm run build:prod && cdk deploy --all",
     "cdk:destroy": "cdk destroy --all",
@@ -62,6 +64,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1184.0",
+    "@aws-sdk/client-ssm": "3.1184.0",
     "@aws-sdk/s3-request-presigner": "3.1184.0",
     "drizzle-orm": "0.45.4",
     "jsonwebtoken": "9.0.3",

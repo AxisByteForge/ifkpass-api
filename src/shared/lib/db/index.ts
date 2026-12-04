@@ -2,12 +2,25 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import * as schema from '@/infra/database/schemas/index';
 
-const databaseUrl = process.env.DATABASE_URL ?? '';
+const createDb = () =>
+  drizzle(postgres(process.env.DATABASE_URL ?? ''), { schema });
 
-// Create the connection
-const client = postgres(databaseUrl);
+export type Database = ReturnType<typeof createDb>;
 
-// Create the Drizzle instance with schema
-export const db = drizzle(client, { schema });
+let instance: Database | undefined;
 
-export type Database = typeof db;
+// Conexão criada no primeiro uso, não na importação: em produção a
+// DATABASE_URL vem do Parameter Store (loadSecrets) e só existe depois que o
+// handler começa a rodar.
+export const getDb = (): Database => {
+  instance ??= createDb();
+  return instance;
+};
+
+export const db = new Proxy({} as Database, {
+  get(_target, prop) {
+    const real = getDb();
+    const value = Reflect.get(real, prop, real);
+    return typeof value === 'function' ? value.bind(real) : value;
+  }
+});

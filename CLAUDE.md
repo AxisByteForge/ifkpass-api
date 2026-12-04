@@ -132,9 +132,21 @@ Guia completo com exemplo de handler novo: `docs/CONVENTIONS.md`.
 `PRICE_BLACK_DISCOUNT` e `DISCOUNT_DEADLINE` (anuidade e prazo do desconto, `MM-DD`; vazias usam os
 padrões de `src/shared/lib/config/pricing.ts`). `WEB_ORIGIN` é lida só pelo CDK (origens do CORS).
 
-A lista é repassada à Lambda em `iac/stacks/kentouryukaipass-api-stack.ts`. **Variável nova precisa ser
-adicionada lá também**, senão existe local e some em produção. A AWS limita o total a **4 KB**
-(as chaves JWT já ocupam ~3 KB): o deploy falha com "exceeded the 4KB limit" se passar.
+**Segredos em produção ficam no SSM Parameter Store**, não nas variáveis da Lambda:
+`DATABASE_URL`, `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `RESEND_API_KEY`, `MERCADO_PAGO_ACCESS_TOKEN`,
+`MERCADO_PAGO_WEBHOOK_SECRET`, `TEST_LOGIN_CODE`, `TEST_ADMIN_LOGIN_CODE` — lista em `iac/secrets.ts`,
+caminho `/kentouryukaipass/prod/<NOME>` (SecureString, grátis). A Lambda recebe só `SECRETS_PATH` e
+`src/infra/secrets/load-secrets.ts` copia tudo para `process.env` na primeira requisição de cada
+instância (antes de qualquer handler). Por isso **`db` é criado no primeiro uso** (`src/shared/lib/db`):
+nada pode ler segredo de `process.env` na importação do módulo. Localmente (sem `SECRETS_PATH`) vale o `.env`.
+
+- Cadastrar/atualizar a partir do `.env`: `npm run secrets:push` (ou `-- NOME` para um só).
+- Mudou um segredo (console ou script)? A Lambda só relê ao reiniciar: `npm run secrets:reload`.
+- Desligar os códigos de login de teste: apague os dois parâmetros `TEST_*_CODE` e rode `secrets:reload`.
+- Segredo novo: adicione em `iac/secrets.ts` (nunca no `environment` do stack).
+
+A configuração não secreta é repassada à Lambda em `iac/stacks/kentouryukaipass-api-stack.ts`.
+**Variável nova precisa ser adicionada lá também**, senão existe local e some em produção.
 
 ## Git
 
