@@ -117,6 +117,11 @@ Guia completo com exemplo de handler novo: `docs/CONVENTIONS.md`.
   (o upload vai ao S3 antes do "Salvar"; sobrescrever trocaria a foto de um aprovado sem revisão) —
   não mude para chave fixa. Se o banco não tiver nenhuma foto em uso, a etapa das fotos não apaga nada.
 - O site que consome esta API fica em `../kentouryukaipass-web` (React + Vite).
+- **Produção:** site `https://pass.kentouryukai.com.br` (é o endereço impresso no QR Code — não mude),
+  API `https://api.pass.kentouryukai.com.br` (mapeada na raiz, sem o stage no caminho; o endereço
+  `*.execute-api…/kentouryukaipass-api` também funciona). Domínio registrado no registro.br, DNS na zona
+  Route 53 `kentouryukai.com.br` (`Z05944221UW8CNRHZNKRX`), onde também ficam os registros do Resend
+  (`pass.kentouryukai.com.br`). `kentouryukai.com.br` e `www` redirecionam (301) para o `pass.`.
 
 ## Variáveis de ambiente
 
