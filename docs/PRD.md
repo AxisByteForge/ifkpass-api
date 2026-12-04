@@ -75,14 +75,17 @@ Todo usuário nasce `pending`. A decisão é só do **admin da federação**:
 
 ### Faixas (karatê)
 
-Faixas aceitas, normalizadas sem o prefixo "Faixa" e com inicial maiúscula:
+Faixas aceitas, normalizadas sem o prefixo "Faixa" e com inicial maiúscula, na ordem de
+graduação do Kyokushin (da iniciante à mais alta):
 
-`Branca`, `Amarela`, `Laranja`, `Verde`, `Azul`, `Marrom`, `Preta`, `Vermelha`
+`Branca`, `Laranja`, `Azul`, `Amarela`, `Verde`, `Marrom`, `Preta`
+
+Não existe faixa Vermelha. O kyu/dan exato ainda não é registrado, só a cor.
 
 Para efeito de cobrança existem duas categorias:
 
 - `black` — faixa **Preta**
-- `colored` — todas as demais (inclusive Vermelha)
+- `colored` — todas as demais
 
 ### Anuidade
 

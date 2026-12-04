@@ -96,3 +96,20 @@ describe('generateCardId', () => {
     expect(result).toBe(`KTY-2025-${mockUUID}`);
   });
 });
+
+describe('KARATE_RANKS', () => {
+  it('follows the Kyokushin order and has no red belt', async () => {
+    const { KARATE_RANKS } = await import('../lib/config/karate-ranks');
+    expect(KARATE_RANKS).toEqual([
+      'Branca',
+      'Laranja',
+      'Azul',
+      'Amarela',
+      'Verde',
+      'Marrom',
+      'Preta'
+    ]);
+    expect(normalizeRank('Vermelha')).toBeUndefined();
+    expect(normalizeRank('Faixa Azul')).toBe('Azul');
+  });
+});

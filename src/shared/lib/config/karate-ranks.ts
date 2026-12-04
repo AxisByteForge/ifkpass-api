@@ -1,12 +1,13 @@
+// Ordem de graduação do Kyokushin (da iniciante à mais alta). A ordem
+// importa: é a usada no seletor do perfil. Não há faixa Vermelha.
 export const KARATE_RANKS = [
   'Branca',
-  'Amarela',
   'Laranja',
-  'Verde',
   'Azul',
+  'Amarela',
+  'Verde',
   'Marrom',
-  'Preta',
-  'Vermelha'
+  'Preta'
 ] as const;
 
 export type KarateRank = (typeof KARATE_RANKS)[number];
