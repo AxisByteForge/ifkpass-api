@@ -1,7 +1,7 @@
 import { eq, and, gt, sql, desc } from 'drizzle-orm';
 import { db } from '@/shared/lib/db';
 
-import { CreateAuthTokenParams } from './auth-tokens-db.interface';
+import { CreateAuthTokenParams, TokenOwner } from './auth-tokens-db.interface';
 import { AuthToken, authTokens } from '../../schemas';
 
 // Helper to convert AuthToken to AuthTokensData
@@ -76,15 +76,24 @@ const createAuthToken = async ({
   return result[0];
 };
 
+// The code must belong to the user/admin resolved from the e-mail; otherwise a
+// valid code issued to someone else would authenticate any account.
 const findValidToken = async (
-  tokenValue: string
+  tokenValue: string,
+  owner: TokenOwner
 ): Promise<AuthToken | null> => {
+  const ownerFilter =
+    'adminId' in owner
+      ? eq(authTokens.adminId, owner.adminId)
+      : eq(authTokens.userId, owner.userId);
+
   const result = await db
     .select()
     .from(authTokens)
     .where(
       and(
         eq(authTokens.token, tokenValue),
+        ownerFilter,
         eq(authTokens.used, false),
         gt(authTokens.expiresAt, sql`now()`)
       )
@@ -94,11 +103,11 @@ const findValidToken = async (
   return result[0] ?? null;
 };
 
-const markTokenAsUsed = async (tokenValue: string): Promise<void> => {
+const markTokenAsUsed = async (tokenId: string): Promise<void> => {
   await db
     .update(authTokens)
     .set({ used: true })
-    .where(eq(authTokens.token, tokenValue));
+    .where(eq(authTokens.id, tokenId));
 };
 
 export {

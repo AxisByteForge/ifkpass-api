@@ -53,7 +53,10 @@ export const authenticate = async (
   const user = userResult.value;
   const code = input.code;
 
-  const authToken = await findValidToken(code);
+  const authToken = await findValidToken(
+    code,
+    user.isAdmin ? { adminId: user.id } : { userId: user.id }
+  );
 
   if (!authToken) {
     return left({
@@ -63,7 +66,7 @@ export const authenticate = async (
   }
 
   if (user.isAdmin) {
-    await markTokenAsUsed(code);
+    await markTokenAsUsed(authToken.id);
 
     const tokens = generateTokenPair({
       id: user.id,
@@ -74,7 +77,7 @@ export const authenticate = async (
     return right(tokens);
   }
 
-  await markTokenAsUsed(code);
+  await markTokenAsUsed(authToken.id);
 
   const tokens = generateTokenPair({ id: user.id, email: user.email });
 

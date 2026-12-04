@@ -68,7 +68,78 @@ describe('Authenticate Service', () => {
         expect(result.value.statusCode).toBe(401);
       }
 
-      expect(findValidToken).toHaveBeenCalledWith('invalid');
+      expect(findValidToken).toHaveBeenCalledWith('invalid', {
+        userId: 'user-123'
+      });
+    });
+  });
+
+  describe('Token Ownership', () => {
+    // Emulates the repository filter: a code only matches its own owner
+    const codeIssuedTo = (owner: { userId?: string; adminId?: string }) =>
+      vi.mocked(findValidToken).mockImplementation(async (code, filter) => {
+        const matches =
+          'adminId' in filter
+            ? filter.adminId === owner.adminId
+            : filter.userId === owner.userId;
+
+        return matches
+          ? {
+              id: 'token-123',
+              userId: owner.userId ?? null,
+              adminId: owner.adminId ?? null,
+              token: code,
+              type: 'login_code',
+              expiresAt: new Date(Date.now() + 600000),
+              used: false,
+              createdAt: new Date()
+            }
+          : null;
+      });
+
+    it('should reject a code issued to another user', async () => {
+      vi.mocked(findAdminByEmail).mockResolvedValue(null);
+      vi.mocked(findUserByEmail).mockResolvedValue(mockUser);
+      codeIssuedTo({ userId: 'someone-else' });
+
+      const result = await authenticate({
+        email: 'user@example.com',
+        code: '123456'
+      });
+
+      expect(result.isLeft()).toBe(true);
+      if (result.isLeft()) {
+        expect(result.value.statusCode).toBe(401);
+      }
+      expect(markTokenAsUsed).not.toHaveBeenCalled();
+      expect(generateTokenPair).not.toHaveBeenCalled();
+    });
+
+    it('should reject a user code used with an admin e-mail', async () => {
+      vi.mocked(findAdminByEmail).mockResolvedValue({
+        id: 'admin-123',
+        email: 'admin@example.com',
+        name: 'Admin',
+        lastName: 'User',
+        cpf: '12345678900',
+        phone: '11999999999',
+        createdAt: new Date().toISOString()
+      });
+      codeIssuedTo({ userId: 'user-123' });
+
+      const result = await authenticate({
+        email: 'admin@example.com',
+        code: '123456'
+      });
+
+      expect(result.isLeft()).toBe(true);
+      if (result.isLeft()) {
+        expect(result.value.statusCode).toBe(401);
+      }
+      expect(findValidToken).toHaveBeenCalledWith('123456', {
+        adminId: 'admin-123'
+      });
+      expect(generateTokenPair).not.toHaveBeenCalled();
     });
   });
 
@@ -115,7 +186,7 @@ describe('Authenticate Service', () => {
         expect(result.value).toEqual(mockTokens);
       }
 
-      expect(markTokenAsUsed).toHaveBeenCalledWith('123456');
+      expect(markTokenAsUsed).toHaveBeenCalledWith('token-123');
       expect(generateTokenPair).toHaveBeenCalledWith({
         id: 'admin-123',
         email: 'admin@example.com',
@@ -163,7 +234,7 @@ describe('Authenticate Service', () => {
         expect(result.value).toEqual(mockTokens);
       }
 
-      expect(markTokenAsUsed).toHaveBeenCalledWith('123456');
+      expect(markTokenAsUsed).toHaveBeenCalledWith('token-123');
       expect(generateTokenPair).toHaveBeenCalledWith({
         id: 'user-123',
         email: 'user@example.com'
@@ -204,7 +275,7 @@ describe('Authenticate Service', () => {
       });
 
       expect(markTokenAsUsed).toHaveBeenCalledTimes(1);
-      expect(markTokenAsUsed).toHaveBeenCalledWith('123456');
+      expect(markTokenAsUsed).toHaveBeenCalledWith('token-123');
     });
   });
 });
